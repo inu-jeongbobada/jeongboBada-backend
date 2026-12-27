@@ -95,26 +95,26 @@ class CourseKeywordSearchIntegrationTest {
             "search" + uniqueSuffix + "@inu.ac.kr"
         ));
         offering = courseOfferingRepository.save(new CourseOffering(
-            course, professor, 2026, Semester.FIRST, Grade.SECOND, Credits.THIRD,
+            course, professor, 2026, Semester.FIRST, "001", Grade.SECOND, Credits.THIRD,
             "월 1,2", CourseType.MAJOR_CORE, EvaluationType.RELATIVE, IsOnline.OFFLINE
         ));
 
         inactiveCourse = courseRepository.save(new Course(
-            "비활성 검색 과목 " + uniqueSuffix,
+            "가 지난 학기 과목 " + uniqueSuffix,
             "INACTIVE-" + uniqueSuffix,
-            "비활성 강의 검색 제외 테스트"
+            "지난 학기 강의 노출 테스트"
         ));
         inactiveProfessor = professorRepository.save(new Professor(
             null,
             "비활성 교수 " + professorSuffix,
-            "비활성 강의 검색 제외 테스트용 교수",
+            "지난 학기 강의 노출 테스트용 교수",
             null,
             "201",
             "032-000-0001",
             "inactive" + uniqueSuffix + "@inu.ac.kr"
         ));
         inactiveOffering = new CourseOffering(
-            inactiveCourse, inactiveProfessor, 2026, Semester.FIRST, Grade.SECOND, Credits.THIRD,
+            inactiveCourse, inactiveProfessor, 2026, Semester.FIRST, "001", Grade.SECOND, Credits.THIRD,
             "화 1,2", CourseType.MAJOR_CORE, EvaluationType.RELATIVE, IsOnline.OFFLINE
         );
         inactiveOffering.deactivate();
@@ -163,19 +163,19 @@ class CourseKeywordSearchIntegrationTest {
     }
 
     @Test
-    void 검색어를_생략하면_전체_활성_강의를_반환한다() throws Exception {
-        mockMvc.perform(get("/api/courses"))
+    void 검색어를_생략하면_지난_학기를_포함한_전체_강의를_반환한다() throws Exception {
+        mockMvc.perform(get("/api/courses").param("size", "50"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.courses[*].courseId", hasItem(course.getCourseId().intValue())))
-            .andExpect(jsonPath("$.data.courses[*].courseId", not(hasItem(inactiveCourse.getCourseId().intValue()))));
+            .andExpect(jsonPath("$.data.courses[*].courseId", hasItem(inactiveCourse.getCourseId().intValue())));
     }
 
     @Test
-    void 공백만_있는_검색어는_전체_활성_강의를_반환한다() throws Exception {
-        mockMvc.perform(get("/api/courses").param("keyword", "   "))
+    void 공백만_있는_검색어는_지난_학기를_포함한_전체_강의를_반환한다() throws Exception {
+        mockMvc.perform(get("/api/courses").param("keyword", "   ").param("size", "50"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.courses[*].courseId", hasItem(course.getCourseId().intValue())))
-            .andExpect(jsonPath("$.data.courses[*].courseId", not(hasItem(inactiveCourse.getCourseId().intValue()))));
+            .andExpect(jsonPath("$.data.courses[*].courseId", hasItem(inactiveCourse.getCourseId().intValue())));
     }
 
     @Test
@@ -228,7 +228,7 @@ class CourseKeywordSearchIntegrationTest {
         List<CourseOffering> sortedOfferings = courseOfferingRepository.saveAll(
             sortedCourses.stream()
                 .map(sortedCourse -> new CourseOffering(
-                    sortedCourse, professor, 2026, Semester.FIRST, Grade.SECOND, Credits.THIRD,
+                    sortedCourse, professor, 2026, Semester.FIRST, "001", Grade.SECOND, Credits.THIRD,
                     "수 1,2", CourseType.MAJOR_CORE, EvaluationType.RELATIVE, IsOnline.OFFLINE
                 ))
                 .toList()
@@ -261,7 +261,7 @@ class CourseKeywordSearchIntegrationTest {
         List<CourseOffering> offerings = courseOfferingRepository.saveAll(
             courses.stream()
                 .map(sortedCourse -> new CourseOffering(
-                    sortedCourse, professor, 2026, Semester.FIRST, Grade.SECOND, Credits.THIRD,
+                    sortedCourse, professor, 2026, Semester.FIRST, "001", Grade.SECOND, Credits.THIRD,
                     "목 1,2", CourseType.MAJOR_CORE, EvaluationType.RELATIVE, IsOnline.OFFLINE
                 ))
                 .toList()
@@ -374,10 +374,10 @@ class CourseKeywordSearchIntegrationTest {
             var teacher = professorRepository.save(new Professor(null, "인기교수" + i,
                 "소개", null, null, null, null));
             teachers.add(teacher);
-            courseOfferingRepository.save(new CourseOffering(course, teacher, 2026, Semester.FIRST,
+            courseOfferingRepository.save(new CourseOffering(course, teacher, 2026, Semester.FIRST, "001",
                 Grade.SECOND, Credits.THIRD, "월1", CourseType.MAJOR_CORE, EvaluationType.RELATIVE, IsOnline.OFFLINE));
             if (i == 5) {
-                courseOfferingRepository.save(new CourseOffering(course, teacher, 2026, Semester.SECOND,
+                courseOfferingRepository.save(new CourseOffering(course, teacher, 2026, Semester.SECOND, "001",
                     Grade.SECOND, Credits.THIRD, "월1", CourseType.MAJOR_CORE, EvaluationType.RELATIVE, IsOnline.OFFLINE));
             }
             for (int j = 0; j < counts[i]; j++) {
