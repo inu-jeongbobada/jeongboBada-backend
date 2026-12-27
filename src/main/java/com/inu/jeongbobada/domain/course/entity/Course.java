@@ -23,7 +23,8 @@ public class Course {
     @Column(name = "COURSE_CODE", nullable = false, unique = true, length = 20)
     private String courseCode;
 
-    @Column(name = "COURSE_DETAIL", columnDefinition = "TEXT", nullable = false)
+    // 종합강의시간표에는 과목 설명이 없어 nullable 허용
+    @Column(name = "COURSE_DETAIL", columnDefinition = "TEXT")
     private String courseDetail;
 
     // 이번 학기 시간표에 없으면 false로 내려놓고, DELETE는 하지 않는다 (후기가 courseId를 참조하고 있어서).

@@ -107,6 +107,7 @@ erDiagram
         bigint PROFESSOR_ID FK
         int ACADEMIC_YEAR
         enum SEMESTER
+        varchar SECTION "분반"
         enum GRADE
         enum CREDITS
         boolean ACTIVE
@@ -154,7 +155,7 @@ erDiagram
 
 [//]: # (| `PROFESSOR_COMMENT` | `USER_ID` | `USERS` | 1 : N | 명시 없음 &#40;NO ACTION&#41; |)
 
-- 연관관계는 전부 `@ManyToOne`/`@OneToOne`, `fetch = LAZY`. `PROFESSOR`의 `lab`/`courseOfferings`는 `mappedBy`(FK 없는 쪽)
+- 연관관계는 전부 `@ManyToOne`/`@OneToOne`, `fetch = LAZY`. `PROFESSOR`의 `lab`은 `mappedBy`(FK 없는 쪽)
 - `COURSE_REVIEW`는 `COURSE_OFFERING`이 아니라 **`COURSE` + `PROFESSOR`를 직접 참조**한다. 학기마다 `COURSE_OFFERING` 행이 갱신돼도
   후기가 `courseId + professorId`로 계속 살아있게 하기 위함
 - **삭제 정책은 아직 미정** — 후기가 달린 교수/과목을 삭제하면 FK 오류가 난다 (교수 삭제 시 교수 후기를 먼저 지울지 등 팀 논의 필요)
@@ -167,7 +168,7 @@ erDiagram
 | `USERS` | (자동) | `NICKNAME` | 닉네임 중복 방지 |
 | `USERS` | (자동) | `EMAIL` | 이메일 중복 방지 (null은 여러 개 허용) |
 | `COURSE` | (자동) | `COURSE_CODE` | 학수번호 |
-| `COURSE_OFFERING` | `UK_COURSE_OFFERING` | `COURSE_ID`, `PROFESSOR_ID`, `ACADEMIC_YEAR`, `SEMESTER` | 같은 조합이면 새로 넣지 않고 갱신 (분반은 학기마다 재배정돼 키로 못 씀) |
+| `COURSE_OFFERING` | `UK_COURSE_OFFERING` | `COURSE_ID`, `PROFESSOR_ID`, `ACADEMIC_YEAR`, `SEMESTER`, `SECTION` | 같은 학기의 같은 분반이면 새로 넣지 않고 갱신 |
 | `COURSE_REVIEW` | `UK_USER_COURSE_PROFESSOR_REVIEW` | `USER_ID`, `COURSE_ID`, `PROFESSOR_ID` | 사용자당 (과목, 교수) 조합별 후기 1개 |
 | `LAB` | (자동) | `PROFESSOR_ID` | 교수당 연구실 1개 (1:1) |
 
@@ -215,7 +216,7 @@ erDiagram
 |-----------------------|--------------|--------|------------------------------------------|
 | `PROFESSOR_ID`        | BIGINT       | PK, AI |                                          |
 | `PROFESSOR_NAME`      | VARCHAR(20)  | NN     |                                          |
-| `PROFESSOR_DETAIL`    | TEXT         | NN     |                                          |
+| `PROFESSOR_DETAIL`    | TEXT         |        | 종합강의시간표에 소개가 없어 null 허용 |
 | `PROFESSOR_IMAGE_URL` | VARCHAR(255) |        | 사진 데이터가 아직 없어 null 허용 (없으면 프론트에서 기본 이미지) |
 | `PROFESSOR_ROOM`      | VARCHAR(20)  |        |                                          |
 | `PROFESSOR_CALL`      | VARCHAR(20)  |        |                                          |
@@ -265,12 +266,12 @@ erDiagram
 | `COURSE_ID` | BIGINT | PK, AI | |
 | `COURSE_NAME` | VARCHAR(100) | NN | |
 | `COURSE_CODE` | VARCHAR(20) | NN, UK | 학수번호 |
-| `COURSE_DETAIL` | TEXT | NN | |
+| `COURSE_DETAIL` | TEXT | | 종합강의시간표에 설명이 없어 null 허용 |
 | `ACTIVE` | BOOLEAN | NN | 이번 학기 시간표에 없으면 `false`로 내리고 DELETE는 하지 않음 (후기가 참조) |
 
 ### COURSE_OFFERING (course)
 
-특정 학년도/학기에 특정 교수가 개설한 과목 1건. 분반은 학기마다 재배정돼서 저장하지 않는다.
+특정 학년도/학기에 특정 교수가 개설한 분반 1건. 분반은 학기마다 재배정돼서 후기는 분반이 아니라 과목+교수에 연결한다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
@@ -279,13 +280,14 @@ erDiagram
 | `PROFESSOR_ID` | BIGINT | FK, NN | |
 | `ACADEMIC_YEAR` | INT | NN | 학년도 |
 | `SEMESTER` | ENUM | NN | |
+| `SECTION` | VARCHAR(3) | NN | 분반. 학수번호 뒤 3자리 (예: `001`) |
 | `GRADE` | ENUM | NN | 대상 학년 |
 | `CREDITS` | ENUM | NN | 학점 |
 | `COURSE_TIME` | VARCHAR(255) | NN | 강의 시간 |
 | `COURSE_TYPE` | ENUM | NN | 전공 구분 |
-| `EVALUATION_TYPE` | ENUM | NN | 절대/상대평가 |
-| `IS_ONLINE` | ENUM | NN | 강의 방식 |
-| `ACTIVE` | BOOLEAN | NN | 이번 학기 시간표에 다시 안 나오면 `false` (DELETE 안 함) |
+| `EVALUATION_TYPE` | ENUM | | 절대/상대평가. 엑셀에 없는 학기(2023-2~2024-2)는 null |
+| `IS_ONLINE` | ENUM | | 강의 방식. 엑셀에 없는 학기(2023-2~2024-2)는 null |
+| `ACTIVE` | BOOLEAN | NN | 지난 학기 개설이면 `false`. 강의 목록은 이 값으로 숨기지 않음 |
 
 ### COURSE_REVIEW (courseReview)
 

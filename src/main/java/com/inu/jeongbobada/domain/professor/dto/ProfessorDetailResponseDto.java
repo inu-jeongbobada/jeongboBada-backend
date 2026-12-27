@@ -24,7 +24,7 @@ public class ProfessorDetailResponseDto {
     private List<CourseListResDto> courseList;
 //    private List<ProfessorCommentDetailResponseDto> professorCommentDetails;
 
-    public static ProfessorDetailResponseDto from(Professor professor) {
+    public static ProfessorDetailResponseDto from(Professor professor, List<CourseListResDto> courseList) {
         return ProfessorDetailResponseDto.builder()
             .professorName(professor.getProfessorName())
             .professorImageUrl(professor.getProfessorImageUrl())
@@ -33,9 +33,7 @@ public class ProfessorDetailResponseDto {
             .professorCall(professor.getProfessorCall())
             .professorEmail(professor.getProfessorEmail())
             .labDetail(professor.getLab() != null ? LabDetailResponseDto.from(professor.getLab()) : null)
-            .courseList(
-                professor.getCourseOfferings().stream().map(CourseListResDto::from).toList()
-            )
+            .courseList(courseList)
 //            .professorCommentDetails(
 //                professor.getProfessorComments().stream().map(ProfessorCommentDetailResponseDto::from).toList()
 //            )
