@@ -1,5 +1,7 @@
 package com.inu.jeongbobada.domain.professor.service;
 
+import com.inu.jeongbobada.domain.course.dto.response.CourseListResDto;
+import com.inu.jeongbobada.domain.course.repository.CourseOfferingRepository;
 import com.inu.jeongbobada.domain.professor.dto.ProfessorDetailResponseDto;
 import com.inu.jeongbobada.domain.professor.dto.ProfessorListResponseDto;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class ProfessorService {
     private final ProfessorRepository professorRepository;
+    private final CourseOfferingRepository courseOfferingRepository;
 
     public List<ProfessorListResponseDto> getProfessorLists() {
         List<Professor> professorLists = professorRepository.findAll();
@@ -28,7 +31,12 @@ public class ProfessorService {
         Professor professorDetail = professorRepository.findByProfessorId(professorId)
             .orElseThrow(() -> new BusinessException(ProfessorErrorCode.PROFESSOR_NOT_FOUND));
 
-        return ProfessorDetailResponseDto.from(professorDetail);
+        List<CourseListResDto> courseList = courseOfferingRepository.findRepresentativeByProfessorId(professorId)
+            .stream()
+            .map(CourseListResDto::from)
+            .toList();
+
+        return ProfessorDetailResponseDto.from(professorDetail, courseList);
     }
 
     public List<ProfessorListResponseDto> searchProfessorLists(String professorName) {

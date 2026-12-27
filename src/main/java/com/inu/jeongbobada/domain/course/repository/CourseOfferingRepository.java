@@ -16,6 +16,25 @@ import java.util.List;
 
 public interface CourseOfferingRepository extends JpaRepository<CourseOffering, Long> {
 
+    // 과목+교수마다 대표 한 행만 남기는 조건: 가장 최근 학기의 첫 분반.
+    // Semester는 문자열로 저장돼서 그대로 비교하면 가나다순(FIRST < SECOND < SUMMER)이 되므로 순서를 숫자로 바꿔 비교한다
+    String IS_REPRESENTATIVE = """
+         not exists (
+            select 1 from CourseOffering other
+            where other.course = offering.course
+              and other.professor = offering.professor
+              and (
+                other.academicYear > offering.academicYear
+                or (other.academicYear = offering.academicYear and
+                    case other.semester when FIRST then 1 when SUMMER then 2 when SECOND then 3 when WINTER then 4 end
+                    > case offering.semester when FIRST then 1 when SUMMER then 2 when SECOND then 3 when WINTER then 4 end)
+                or (other.academicYear = offering.academicYear
+                    and other.semester = offering.semester
+                    and other.section < offering.section)
+              )
+         )
+        """;
+
     @Query("""
         select new com.inu.jeongbobada.domain.course.dto.response.PopularCourseResDto(
             c.courseId, p.professorId, c.courseName, o.credits, o.courseType,
@@ -38,13 +57,13 @@ public interface CourseOfferingRepository extends JpaRepository<CourseOffering, 
         select new com.inu.jeongbobada.domain.course.dto.response.CourseFilterOptionsResDto$ProfessorOption(
             p.professorId, p.professorName)
         from Professor p
-        where exists (select 1 from CourseOffering o where o.professor = p and o.active = true)
+        where exists (select 1 from CourseOffering o where o.professor = p)
         order by collate(p.professorName as ucs_basic), p.professorId
         """)
-    List<ProfessorOption> findActiveProfessors();
+    List<ProfessorOption> findOfferingProfessors();
 
     String SEARCH_CONDITIONS = """
-            where offering.active = true
+            where """ + IS_REPRESENTATIVE + """
               and (:grade is null or offering.grade = :grade)
               and (:category is null or offering.courseType = :category)
               and (:credit is null or offering.credits = :credit)
@@ -92,7 +111,7 @@ public interface CourseOfferingRepository extends JpaRepository<CourseOffering, 
             join offering.professor professor
             """ + SEARCH_CONDITIONS
     )
-    Page<CourseOffering> searchActive(
+    Page<CourseOffering> searchRepresentative(
         @Param("keyword") String keyword,
         @Param("initialPattern") String initialPattern,
         @Param("grade") Grade grade,
@@ -103,7 +122,29 @@ public interface CourseOfferingRepository extends JpaRepository<CourseOffering, 
         Pageable pageable
     );
 
-    List<CourseOffering> findAllByCourse_CourseIdAndActiveTrue(Long courseId);
+    @Query("""
+        select offering
+        from CourseOffering offering
+        join fetch offering.professor professor
+        where offering.course.courseId = :courseId
+        order by offering.academicYear desc,
+                 case offering.semester when FIRST then 1 when SUMMER then 2 when SECOND then 3 when WINTER then 4 end desc,
+                 collate(professor.professorName as ucs_basic) asc,
+                 professor.professorId asc,
+                 offering.section asc
+        """)
+    List<CourseOffering> findAllByCourseIdLatestFirst(@Param("courseId") Long courseId);
+
+    @Query("""
+        select offering
+        from CourseOffering offering
+        join fetch offering.course course
+        join fetch offering.professor professor
+        where professor.professorId = :professorId and """ + IS_REPRESENTATIVE + """
+        order by collate(course.courseName as ucs_basic) asc,
+                 course.courseId asc
+        """)
+    List<CourseOffering> findRepresentativeByProfessorId(@Param("professorId") Long professorId);
 
     boolean existsByCourse_CourseIdAndProfessor_ProfessorId(Long courseId, Long professorId);
 

@@ -29,19 +29,20 @@ Course (과목 자체, 학기 안 타는 정보)
  ├─ courseId       PK
  ├─ courseCode     UNIQUE  ─ 학수번호 앞자리(과목코드)
  ├─ courseName
- ├─ courseDetail
+ ├─ courseDetail   null 허용 (엑셀에 설명이 없음)
  └─ active         이번 학기 개설 안 되면 false. DELETE는 하지 않는다 (후기가 courseId를 참조).
 
-CourseOffering (학기별 개설, 학기마다 값이 바뀌는 정보)
+CourseOffering (학기별 분반, 학기마다 값이 바뀌는 정보)
  ├─ courseOfferingId  PK
  ├─ course            FK -> Course
  ├─ professor         FK -> Professor
  ├─ academicYear      예: 2026
  ├─ semester          FIRST | SUMMER | SECOND | WINTER
+ ├─ section           분반. 학수번호 뒤 3자리 (예: 001)
  ├─ grade / credits / courseTime / courseType / evaluationType / isOnline
- ├─ active            이번 학기 시간표에 안 나오면 false로만 바꾸고 DELETE 안 함
- └─ UNIQUE(course, professor, academicYear, semester)
-     -> 같은 과목을 같은 교수가 같은 학기에 또 넣으면 새 행이 아니라 기존 행을 갱신
+ ├─ active            지난 학기 개설이면 false. 목록은 이 값으로 숨기지 않음
+ └─ UNIQUE(course, professor, academicYear, semester, section)
+     -> 같은 학기의 같은 분반을 또 넣으면 새 행이 아니라 기존 행을 갱신
 
 CourseReview (후기 작성 당시 수강 정보)
  ├─ course        FK -> Course      (학기 안 타는 리뷰 대상 축 1)
@@ -55,10 +56,10 @@ CourseReview (후기 작성 당시 수강 정보)
 
 ## API 영향
 
-- `GET /api/courses` — **이번 학기 개설 강의(활성 CourseOffering) 기준으로 한 줄씩** 응답. `courseId`는 Course의 안정적인 id라서, 이 값으로 상세/후기 조회를 계속 이어갈 수 있다. (기존엔 목록 응답에 courseId가 아예 없던 버그가 있었음 — 이번에 같이 해결됨)
+- `GET /api/courses` — 분반과 학기를 합쳐 **과목+교수당 한 줄** 응답. 대표 값은 가장 최근 학기의 첫 분반이고, 지난 학기에만 열린 강의도 나온다(`active`로 거르지 않음). 전체 개수도 묶은 뒤 기준이다. 후기 단위(과목+교수)와 같아 `(courseId, professorId)`가 한 줄의 식별자다. `courseId`는 Course의 안정적인 id라서, 이 값으로 상세/후기 조회를 계속 이어갈 수 있다. (기존엔 목록 응답에 courseId가 아예 없던 버그가 있었음 — 이번에 같이 해결됨)
   - 선택 쿼리 파라미터 `keyword`로 강의명·교수명 부분 일치 또는 초성 검색. 공백을 무시하며 빈 검색어에는 선택한 필터만 적용한다.
   - `sort=name`(기본)은 과목명 오름차순, `sort=rating`은 `(course, professor)` 후기 평균 평점 내림차순으로 DB에서 정렬한 뒤 페이징한다. 평점이 같으면 과목명·교수명·개설 ID 순으로 정렬한다.
-- `GET /api/courses/{courseId}` — Course 기본 정보 + 그 과목의 활성 `CourseOffering` 목록(교수/시간표/학점 등)을 함께 반환.
+- `GET /api/courses/{courseId}` — Course 기본 정보 + 그 과목의 모든 `CourseOffering`(지난 학기 포함, 분반별 교수/시간표/학점 등)을 최근 학기부터 반환.
 - `POST /api/courses/{courseId}/reviews` — `academicYear`, `semester`는 작성자가 선택한 수강 시기로 후기에 저장하고 개설 이력과 대조하지 않는다. 단, 엉뚱한 과목·교수 조합을 막기 위해 해당 교수가 과목을 담당한 이력은 확인한다. 연도·학기는 후기 조회 필터나 중복 기준에도 사용하지 않는다.
   - 로그인 필요 — `SecurityConfig`에서 **POST만** `authenticated()` (조회 GET은 공개). 컨트롤러 null 체크 대신 여기서 막아야 토큰 없는 잘못된 요청이 400이 아니라 401이 된다.
   - 요청 DTO(`ReviewCreateReqDto`)에 엔티티와 같은 필수·길이 검증 + `@Valid` → 누락 시 500이 아니라 400(`errors`에 필드) (#105).
@@ -79,8 +80,8 @@ CourseReview (후기 작성 당시 수강 정보)
 - [x] `GET /api/courses?keyword=` — 강의명·교수명 부분 일치 검색(공백 무시, 최대 50자)
 - [x] `GET /api/courses?keyword=` — 강의명·교수명 초성 검색
 - [x] `GET /api/courses?page=&size=` — DB 페이징 및 `totalElements`, `totalPages`, `hasNext` 응답
-- [x] `GET /api/courses?grade=&category=&credit=&professorId=` — 활성 개설 강의에서 지정한 조건을 모두 만족하는 강의만 조회. 검색·정렬·페이징과 함께 적용하며 생략하거나 빈 조건은 무시한다.
-- [x] `GET /api/courses/filters` — 홈·검색 공용 학년, 이수구분, 학점 선택지와 활성 강의 담당 교수 목록(교수 ID별 한 번) 조회
+- [x] `GET /api/courses?grade=&category=&credit=&professorId=` — 과목·교수별 대표 분반에서 지정한 조건을 모두 만족하는 강의만 조회. 검색·정렬·페이징과 함께 적용하며 생략하거나 빈 조건은 무시한다.
+- [x] `GET /api/courses/filters` — 홈·검색 공용 학년, 이수구분, 학점 선택지와 지난 학기를 포함한 전체 개설 이력의 담당 교수 목록(교수 ID별 한 번) 조회
 - [x] `GET /api/courses?sort=name|rating` — 과목명순(기본)·평균 평점순 정렬
 - [x] `CourseReview`에 `professor` FK 추가, unique 제약 `(user, course, professor)` 적용
 - [x] `POST .../reviews`에 `professorId` 검증 로직 추가 (컴파일/단위테스트만 확인, **실제 로그인 붙여서 수동 테스트는 아직 안 함**)
@@ -91,7 +92,17 @@ CourseReview (후기 작성 당시 수강 정보)
 - [x] 교수별 강의평 요약 API — 평균·출결 최빈값·후기 3개 미만 미노출
 - [x] 엔티티 검증 실패(`ConstraintViolationException`)를 400 → 500으로 전환 (#139) — 입력 검증은 요청 DTO가 맡고, 엔티티 검증 실패는 서버 버그로 본다
 - [x] `data.sql`을 새 스키마(course + course_offering)로 재작성
-- [ ] 매 학기 엑셀(종합강의시간표) import 파이프라인 — courseCode로 Course 매칭, (course,professor,year,semester)로 CourseOffering upsert. **아직 미구현, 이번 작업 범위 밖.**
+- [x] 분반 저장, 목록을 과목+교수로 묶기 — 통합 테스트 `CourseSectionGroupingIntegrationTest`
+- [x] 종합강의시간표 import — [`timetable_to_sql.py`](../scripts/db/timetable_to_sql.py)가 폴더 안의 엑셀을 모두 읽어 [`timetable.sql`](../scripts/db/timetable.sql) 하나를 만들고, 사람이 확인한 뒤 실행한다
+  - 넣은 학기: 2023-2부터 2026-2까지 7개 학기(여름·겨울학기 제외). 더 오래된 학기는 새 과목이 없고 지금은 맡지 않는 과목+교수 조합만 늘어나 넣지 않는다. **2023-2, 2024-1, 2024-2는 학교 엑셀을 구하지 못해 에브리타임을 보고 옮겨 적은 자료다** (학교 공식 자료 아님)
+  - 새 학기는 엑셀을 폴더에 추가해 SQL을 다시 만들고 실행한다. 가장 최근 학기만 `active=true`가 된다
+  - 엑셀 원본은 레포(공개)에 올리지 않는다
+  - 정보통신공학과만 넣는다. 현장실습·RISE·대학수학(1)(2)는 제외한다. 시간표는 요일·교시만 저장하고 강의실은 저장하지 않는다
+  - 실행 순서: [`course-offering-section-migration.sql`](../scripts/db/course-offering-section-migration.sql) → 새 코드 배포 → [`timetable.sql`](../scripts/db/timetable.sql). 새 코드를 먼저 띄우면 서버와 헬스 체크는 정상이지만 `section` 컬럼이 없어 강의 조회가 500이 된다
+  - 새로 만든 DB에는 강의가 없다. `data.sql`은 교수 8명만 넣으므로 `timetable.sql`을 직접 실행한다
+- [ ] 운영 DB에 위 SQL 적용
+- [x] 임시 과목 `ITE-DEV-*`를 `data.sql`에서 제거
+- [ ] 운영 DB의 `ITE-DEV-*` 삭제 — 새 코드 배포 뒤 [`ite-dev-usage-check.sql`](../scripts/db/ite-dev-usage-check.sql)로 후기·자료가 0건인지 확인하고 [`ite-dev-delete.sql`](../scripts/db/ite-dev-delete.sql)을 실행한다. 먼저 지우면 이전 `data.sql`이 재시작 때 다시 넣는다
 - [ ] `CourseCreateReqDto`/`CourseUpdateReqDto` — 기존 flat 구조 그대로 남아있음(컨트롤러에 안 붙어있어서 컴파일은 됨). 관리자 등록 API를 실제로 만들 때 Course/CourseOffering 분리 구조에 맞게 다시 설계해야 함.
 - [ ] "이번 학기가 몇 학기인지" 판단 로직 — 지금은 `CourseOffering.active` 플래그를 수동/import 시점에 맞춰 관리한다고 가정. 별도의 "현재 학기" 개념(설정값 or Semester 테이블)은 아직 없음.
 - [ ] `GET /api/courses/{courseId}/reviews`의 불필요한 인증 체크 버그는 course 도메인이 아니라 course-review 쪽 이슈라 [docs/bugs.md](bugs.md)에 별도로 기록함.

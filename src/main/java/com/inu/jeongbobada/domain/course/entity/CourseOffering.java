@@ -7,9 +7,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-// 특정 학년도/학기에 특정 교수가 개설한 과목 한 건.
-// 학수번호 뒷자리(분반)는 학기마다 재배정돼서 안정적인 키가 될 수 없으므로 저장하지 않는다.
-// 같은 (course, professor, academicYear, semester) 조합이면 매 학기 새로 넣지 않고 이 행을 갱신한다.
+// 특정 학년도/학기에 특정 교수가 개설한 분반 한 건.
+// 분반(학수번호 뒷자리)은 학기마다 재배정돼서 그 학기 안에서만 의미가 있다. 그래서 후기는 분반이 아니라 과목+교수에 연결한다.
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -18,7 +17,7 @@ import lombok.NoArgsConstructor;
     uniqueConstraints = {
         @UniqueConstraint(
             name = "UK_COURSE_OFFERING",
-            columnNames = {"COURSE_ID", "PROFESSOR_ID", "ACADEMIC_YEAR", "SEMESTER"}
+            columnNames = {"COURSE_ID", "PROFESSOR_ID", "ACADEMIC_YEAR", "SEMESTER", "SECTION"}
         )
     }
 )
@@ -43,6 +42,10 @@ public class CourseOffering {
     @Column(name = "SEMESTER", nullable = false)
     private Semester semester;
 
+    // 학수번호 뒤 3자리. 앞자리 0을 유지하려고 문자열로 저장한다 (예: "001")
+    @Column(name = "SECTION", nullable = false, length = 3)
+    private String section;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "GRADE", nullable = false)
     private Grade grade;
@@ -59,14 +62,15 @@ public class CourseOffering {
     private CourseType courseType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "EVALUATION_TYPE", nullable = false)
+    // 2024년까지의 강의 자료에는 성적평가와 수업 방식이 없는 학기가 있어 nullable 허용
+    @Column(name = "EVALUATION_TYPE")
     private EvaluationType evaluationType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "IS_ONLINE", nullable = false)
+    @Column(name = "IS_ONLINE")
     private IsOnline isOnline;
 
-    // 이번 학기 시간표에 다시 안 나오면 false로만 바꾸고, DELETE는 하지 않는다.
+    // 지난 학기 개설이면 false. 강의 목록은 이 값으로 숨기지 않고 지난 학기 강의도 보여준다.
     @Column(name = "ACTIVE", nullable = false)
     private boolean active;
 
@@ -75,6 +79,7 @@ public class CourseOffering {
             Professor professor,
             Integer academicYear,
             Semester semester,
+            String section,
             Grade grade,
             Credits credits,
             String courseTime,
@@ -86,6 +91,7 @@ public class CourseOffering {
         this.professor = professor;
         this.academicYear = academicYear;
         this.semester = semester;
+        this.section = section;
         this.grade = grade;
         this.credits = credits;
         this.courseTime = courseTime;

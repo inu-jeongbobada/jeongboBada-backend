@@ -30,13 +30,13 @@ public class CourseService {
     private final CourseOfferingRepository courseOfferingRepository;
 
 
-    // 과목 리스트 전체 조회 (이번 학기 개설된 강의 기준)
+    // 과목 리스트 전체 조회 (과목·교수별 최신 학기 첫 분반 기준)
     public CoursePageResDto getCourses(String keyword, CourseFilter filter, String sort, int page, int size) {
         String normalizedKeyword = keyword.replaceAll("\\s+", "");
         PageRequest pageable = PageRequest.of(page, size);
 
         boolean initials = !normalizedKeyword.isEmpty() && isInitialConsonantKeyword(normalizedKeyword);
-        Page<CourseOffering> offeringPage = courseOfferingRepository.searchActive(
+        Page<CourseOffering> offeringPage = courseOfferingRepository.searchRepresentative(
             initials ? "" : escapeLikeWildcards(normalizedKeyword),
             initials ? toInitialConsonantPattern(normalizedKeyword) : "",
             filter.grade(), filter.category(), filter.credit(), filter.professorId(),
@@ -61,7 +61,7 @@ public class CourseService {
     public CourseFilterOptionsResDto getFilterOptions() {
         return new CourseFilterOptionsResDto(
             List.of(Grade.values()), List.of(CourseType.values()), List.of(Credits.values()),
-            courseOfferingRepository.findActiveProfessors()
+            courseOfferingRepository.findOfferingProfessors()
         );
     }
 
@@ -113,14 +113,14 @@ public class CourseService {
 
 
 
-    // 과목 상세 조회
+    // 과목 상세 조회 (지난 학기를 포함한 모든 분반, 최근 학기부터)
     public CourseDetailResDto getCourse(Long courseId) {
 
         Course course = courseRepository.findById(courseId)
             .orElseThrow(()-> new BusinessException(CourseErrorCode.COURSE_NOT_FOUND));
 
         List<CourseOfferingResDto> offerings = courseOfferingRepository
-            .findAllByCourse_CourseIdAndActiveTrue(courseId)
+            .findAllByCourseIdLatestFirst(courseId)
             .stream()
             .map(CourseOfferingResDto::from)
             .toList();
