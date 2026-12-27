@@ -25,24 +25,26 @@ public class CourseService {
     private final CourseOfferingRepository courseOfferingRepository;
 
 
-    // 과목 리스트 전체 조회 (이번 학기 개설된 강의 기준)
-    public CoursePageResDto getCourses(String keyword, int page, int size) {
+    // 과목 리스트 전체 조회 (분반·학기를 합쳐 과목+교수당 한 줄)
+    public CoursePageResDto getCourses(String keyword, String sort, int page, int size) {
         String normalizedKeyword = keyword.replaceAll("\\s+", "");
         PageRequest pageable = PageRequest.of(page, size);
 
         Page<CourseOffering> offeringPage;
 
         if (normalizedKeyword.isEmpty()) {
-            offeringPage = courseOfferingRepository.findAllActive(pageable);
+            offeringPage = courseOfferingRepository.findAllRepresentative(sort, pageable);
         } else if (isInitialConsonantKeyword(normalizedKeyword)) {
             String initialPattern = toInitialConsonantPattern(normalizedKeyword);
-            offeringPage = courseOfferingRepository.searchActiveByInitialConsonant(
+            offeringPage = courseOfferingRepository.searchRepresentativeByInitialConsonant(
                 initialPattern,
+                sort,
                 pageable
             );
         } else {
-            offeringPage = courseOfferingRepository.searchActiveByKeyword(
+            offeringPage = courseOfferingRepository.searchRepresentativeByKeyword(
                 escapeLikeWildcards(normalizedKeyword),
+                sort,
                 pageable
             );
         }
@@ -110,14 +112,14 @@ public class CourseService {
 
 
 
-    // 과목 상세 조회
+    // 과목 상세 조회 (지난 학기를 포함한 모든 분반, 최근 학기부터)
     public CourseDetailResDto getCourse(Long courseId) {
 
         Course course = courseRepository.findById(courseId)
             .orElseThrow(()-> new BusinessException(CourseErrorCode.COURSE_NOT_FOUND));
 
         List<CourseOfferingResDto> offerings = courseOfferingRepository
-            .findAllByCourse_CourseIdAndActiveTrue(courseId)
+            .findAllByCourseIdLatestFirst(courseId)
             .stream()
             .map(CourseOfferingResDto::from)
             .toList();

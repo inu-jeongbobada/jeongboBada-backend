@@ -1,13 +1,10 @@
 package com.inu.jeongbobada.domain.professor.entity;
 
-import com.inu.jeongbobada.domain.course.entity.CourseOffering;
 import com.inu.jeongbobada.domain.lab.entity.Lab;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.util.List;
 
 @Entity
 @Getter
@@ -35,7 +32,8 @@ public class Professor {
     @Column(name = "PROFESSOR_EMAIL")
     private String professorEmail;
 
-    @Column(name = "PROFESSOR_DETAIL", columnDefinition = "TEXT", nullable = false)
+    // 종합강의시간표에는 교수 소개가 없어 nullable 허용
+    @Column(name = "PROFESSOR_DETAIL", columnDefinition = "TEXT")
     private String professorDetail;
 
     // mappedBy -> 다른 DB 테이블에서 FK 관리
@@ -44,9 +42,6 @@ public class Professor {
 
 //    @OneToMany(mappedBy = "professor", fetch = FetchType.LAZY)
 //    private List<ProfessorComment> professorComments;
-
-    @OneToMany(mappedBy = "professor", fetch = FetchType.LAZY)
-    private List<CourseOffering> courseOfferings;
 
     public Professor(
         Long professorId,

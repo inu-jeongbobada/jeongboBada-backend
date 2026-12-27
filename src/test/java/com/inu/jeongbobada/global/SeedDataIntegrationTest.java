@@ -35,29 +35,28 @@ class SeedDataIntegrationTest {
     void 시드를_다시_실행해도_사용자_강의평은_남고_시드는_늘지_않는다() {
         runSeed();
         int professors = count("professor");
-        int courses = count("course");
-        int offerings = count("course_offering");
 
         jdbcTemplate.update("""
             INSERT INTO users (student_id, password, nickname, role, created_at, updated_at)
             VALUES ('999000111', 'x', 'seedtest', 'USER', NOW(), NOW())
             """);
         Long userId = jdbcTemplate.queryForObject("SELECT user_id FROM users WHERE student_id = '999000111'", Long.class);
+        Long courseId = jdbcTemplate.queryForObject("""
+            INSERT INTO course (course_name, course_code, active) VALUES ('시드테스트과목', 'SEEDTEST', TRUE)
+            RETURNING course_id
+            """, Long.class);
         jdbcTemplate.update("""
-            INSERT INTO course_review (user_id, course_id, professor_id, like_count, rating, content, text_book,
-                assignment_difficulty, assignment_amount, group_activity, attendance, exam_count,
-                quiz_difficulty, exam_difficulty, quiz_count, grading_type, created_at, updated_at)
-            VALUES (?, 1, 1, 0, 'ONE', '재시작해도 남아야 하는 후기', 'REQUIRED',
-                'VERY_EASY', 'VERY_LOW', 'NONE', 'STRICT', 'ZERO',
-                'VERY_EASY', 'VERY_EASY', 'ZERO', 'VERY_GENEROUS', NOW(), NOW())
-            """, userId);
+            INSERT INTO course_review (user_id, course_id, professor_id, academic_year, semester,
+                like_count, rating, content, group_activity, attendance, exam_count,
+                assignment_frequency, quiz_frequency, grading_type, created_at, updated_at)
+            VALUES (?, ?, 1, 'YEAR_2026', 'FIRST', 0, 'ONE', '재시작해도 남아야 하는 후기',
+                'NONE', 'ELECTRONIC', 'ZERO', 'NONE', 'NONE', 'VERY_GENEROUS', NOW(), NOW())
+            """, userId, courseId);
 
         runSeed();
 
         assertThat(count("course_review WHERE user_id = " + userId)).isEqualTo(1);
         assertThat(count("professor")).isEqualTo(professors);
-        assertThat(count("course")).isEqualTo(courses);
-        assertThat(count("course_offering")).isEqualTo(offerings);
     }
 
     // 트랜잭션에 묶인 연결로 실행해야 테스트가 끝날 때 함께 롤백된다

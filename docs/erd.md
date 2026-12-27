@@ -107,6 +107,7 @@ erDiagram
         bigint PROFESSOR_ID FK
         int ACADEMIC_YEAR
         enum SEMESTER
+        varchar SECTION "분반"
         enum GRADE
         enum CREDITS
         boolean ACTIVE
@@ -154,7 +155,7 @@ erDiagram
 
 [//]: # (| `PROFESSOR_COMMENT` | `USER_ID` | `USERS` | 1 : N | 명시 없음 &#40;NO ACTION&#41; |)
 
-- 연관관계는 전부 `@ManyToOne`/`@OneToOne`, `fetch = LAZY`. `PROFESSOR`의 `lab`/`courseOfferings`는 `mappedBy`(FK 없는 쪽)
+- 연관관계는 전부 `@ManyToOne`/`@OneToOne`, `fetch = LAZY`. `PROFESSOR`의 `lab`은 `mappedBy`(FK 없는 쪽)
 - `COURSE_REVIEW`는 `COURSE_OFFERING`이 아니라 **`COURSE` + `PROFESSOR`를 직접 참조**한다. 학기마다 `COURSE_OFFERING` 행이 갱신돼도
   후기가 `courseId + professorId`로 계속 살아있게 하기 위함
 - **삭제 정책은 아직 미정** — 후기가 달린 교수/과목을 삭제하면 FK 오류가 난다 (교수 삭제 시 교수 후기를 먼저 지울지 등 팀 논의 필요)
@@ -167,7 +168,7 @@ erDiagram
 | `USERS` | (자동) | `NICKNAME` | 닉네임 중복 방지 |
 | `USERS` | (자동) | `EMAIL` | 이메일 중복 방지 (null은 여러 개 허용) |
 | `COURSE` | (자동) | `COURSE_CODE` | 학수번호 |
-| `COURSE_OFFERING` | `UK_COURSE_OFFERING` | `COURSE_ID`, `PROFESSOR_ID`, `ACADEMIC_YEAR`, `SEMESTER` | 같은 조합이면 새로 넣지 않고 갱신 (분반은 학기마다 재배정돼 키로 못 씀) |
+| `COURSE_OFFERING` | `UK_COURSE_OFFERING` | `COURSE_ID`, `PROFESSOR_ID`, `ACADEMIC_YEAR`, `SEMESTER`, `SECTION` | 같은 학기의 같은 분반이면 새로 넣지 않고 갱신 |
 | `COURSE_REVIEW` | `UK_USER_COURSE_PROFESSOR_REVIEW` | `USER_ID`, `COURSE_ID`, `PROFESSOR_ID` | 사용자당 (과목, 교수) 조합별 후기 1개 |
 | `LAB` | (자동) | `PROFESSOR_ID` | 교수당 연구실 1개 (1:1) |
 
@@ -215,7 +216,7 @@ erDiagram
 |-----------------------|--------------|--------|------------------------------------------|
 | `PROFESSOR_ID`        | BIGINT       | PK, AI |                                          |
 | `PROFESSOR_NAME`      | VARCHAR(20)  | NN     |                                          |
-| `PROFESSOR_DETAIL`    | TEXT         | NN     |                                          |
+| `PROFESSOR_DETAIL`    | TEXT         |        | 종합강의시간표에 소개가 없어 null 허용 |
 | `PROFESSOR_IMAGE_URL` | VARCHAR(255) |        | 사진 데이터가 아직 없어 null 허용 (없으면 프론트에서 기본 이미지) |
 | `PROFESSOR_ROOM`      | VARCHAR(20)  |        |                                          |
 | `PROFESSOR_CALL`      | VARCHAR(20)  |        |                                          |
@@ -265,12 +266,12 @@ erDiagram
 | `COURSE_ID` | BIGINT | PK, AI | |
 | `COURSE_NAME` | VARCHAR(100) | NN | |
 | `COURSE_CODE` | VARCHAR(20) | NN, UK | 학수번호 |
-| `COURSE_DETAIL` | TEXT | NN | |
+| `COURSE_DETAIL` | TEXT | | 종합강의시간표에 설명이 없어 null 허용 |
 | `ACTIVE` | BOOLEAN | NN | 이번 학기 시간표에 없으면 `false`로 내리고 DELETE는 하지 않음 (후기가 참조) |
 
 ### COURSE_OFFERING (course)
 
-특정 학년도/학기에 특정 교수가 개설한 과목 1건. 분반은 학기마다 재배정돼서 저장하지 않는다.
+특정 학년도/학기에 특정 교수가 개설한 분반 1건. 분반은 학기마다 재배정돼서 후기는 분반이 아니라 과목+교수에 연결한다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
@@ -279,13 +280,14 @@ erDiagram
 | `PROFESSOR_ID` | BIGINT | FK, NN | |
 | `ACADEMIC_YEAR` | INT | NN | 학년도 |
 | `SEMESTER` | ENUM | NN | |
+| `SECTION` | VARCHAR(3) | NN | 분반. 학수번호 뒤 3자리 (예: `001`) |
 | `GRADE` | ENUM | NN | 대상 학년 |
 | `CREDITS` | ENUM | NN | 학점 |
 | `COURSE_TIME` | VARCHAR(255) | NN | 강의 시간 |
 | `COURSE_TYPE` | ENUM | NN | 전공 구분 |
-| `EVALUATION_TYPE` | ENUM | NN | 절대/상대평가 |
-| `IS_ONLINE` | ENUM | NN | 강의 방식 |
-| `ACTIVE` | BOOLEAN | NN | 이번 학기 시간표에 다시 안 나오면 `false` (DELETE 안 함) |
+| `EVALUATION_TYPE` | ENUM | | 절대/상대평가. 엑셀에 없는 학기(2023-2~2024-2)는 null |
+| `IS_ONLINE` | ENUM | | 강의 방식. 엑셀에 없는 학기(2023-2~2024-2)는 null |
+| `ACTIVE` | BOOLEAN | NN | 지난 학기 개설이면 `false`. 강의 목록은 이 값으로 숨기지 않음 |
 
 ### COURSE_REVIEW (courseReview)
 
@@ -295,17 +297,15 @@ erDiagram
 | `USER_ID` | BIGINT | FK, NN | 작성자 |
 | `COURSE_ID` | BIGINT | FK, NN | |
 | `PROFESSOR_ID` | BIGINT | FK, NN | 같은 과목도 교수별로 후기를 나눔 |
+| `ACADEMIC_YEAR` | ENUM | NN | 작성자가 선택한 수강 연도 (`YEAR_2023`~`YEAR_2027`) |
+| `SEMESTER` | ENUM | NN | 작성자가 선택한 수강 학기 |
 | `RATING` | ENUM | NN | 별점 |
-| `CONTENT` | VARCHAR(500) | NN | 20~500자 (`@Size`) |
-| `TEXT_BOOK` | ENUM | NN | 교재 필요 여부 |
-| `ASSIGNMENT_DIFFICULTY` | ENUM | NN | 과제 난이도 |
-| `ASSIGNMENT_AMOUNT` | ENUM | NN | 과제 양 |
-| `GROUP_ACTIVITY` | ENUM | NN | 조모임 정도 |
-| `ATTENDANCE` | ENUM | NN | 출결 |
+| `CONTENT` | VARCHAR(1000) | NN | 20~1000자 (`@Size`) |
+| `GROUP_ACTIVITY` | ENUM | NN | 조모임 빈도 |
+| `ATTENDANCE` | ENUM | NN | 출결 확인 방식 |
 | `EXAM_COUNT` | ENUM | NN | 시험 횟수 |
-| `QUIZ_DIFFICULTY` | ENUM | NN | 퀴즈 난이도 |
-| `EXAM_DIFFICULTY` | ENUM | NN | 시험 난이도 |
-| `QUIZ_COUNT` | ENUM | NN | 쪽지시험 횟수 |
+| `ASSIGNMENT_FREQUENCY` | ENUM | NN | 과제 빈도 |
+| `QUIZ_FREQUENCY` | ENUM | NN | 퀴즈 빈도 |
 | `GRADING_TYPE` | ENUM | NN | 학점 후한 정도 |
 | `LIKE_COUNT` | BIGINT | NN | 기본값 0 |
 | `CREATED_AT` | DATETIME(6) | NN | 자동 |
@@ -341,19 +341,18 @@ erDiagram
 |---|---|---|
 | `UserRole` | `USERS.ROLE` | `USER`, `ADMIN` |
 | `ProfessorCommentAnonymity` | `PROFESSOR_COMMENT.PROFESSOR_COMMENT_ANONYMITY` | `TRUE`, `FALSE` |
-| `Semester` | `COURSE_OFFERING.SEMESTER` | `FIRST`, `SECOND` |
+| `Semester` | `COURSE_OFFERING.SEMESTER`, `COURSE_REVIEW.SEMESTER` | `FIRST`, `SUMMER`, `SECOND`, `WINTER` |
 | `Grade` | `COURSE_OFFERING.GRADE` | `FIRST`, `SECOND`, `THIRD`, `FOURTH` |
 | `Credits` | `COURSE_OFFERING.CREDITS` | `FIRST`, `SECOND`, `THIRD`, `FOURTH` |
 | `CourseType` | `COURSE_OFFERING.COURSE_TYPE` | `MAJOR_CORE`, `MAJOR_FOUNDATION`, `MAJOR_ADVANCED` |
 | `EvaluationType` | `COURSE_OFFERING.EVALUATION_TYPE` | `ABSOLUTE`, `RELATIVE` |
 | `IsOnline` | `COURSE_OFFERING.IS_ONLINE` | `BLENDED_LEARNING`, `ONLINE`, `OFFLINE` |
 | `Rating` | `COURSE_REVIEW.RATING` | `ONE`, `TWO`, `THREE`, `FOUR`, `FIVE` |
-| `TextBook` | `COURSE_REVIEW.TEXT_BOOK` | `REQUIRED`, `OPTIONAL`, `NOT_REQUIRED` |
-| `Difficulty` | `COURSE_REVIEW.ASSIGNMENT_DIFFICULTY`, `QUIZ_DIFFICULTY`, `EXAM_DIFFICULTY` | `VERY_EASY`, `EASY`, `NORMAL`, `HARD`, `VERY_HARD` |
-| `Amount` | `COURSE_REVIEW.ASSIGNMENT_AMOUNT` | `VERY_LOW`, `LOW`, `NORMAL`, `HIGH`, `VERY_HIGH` |
-| `GroupActivity` | `COURSE_REVIEW.GROUP_ACTIVITY` | `NONE`, `VERY_LOW`, `OCCASIONAL`, `FREQUENT`, `VERY_FREQUENT` |
-| `Attendance` | `COURSE_REVIEW.ATTENDANCE` | `STRICT`, `RANDOM`, `NONE` |
-| `Count` | `COURSE_REVIEW.EXAM_COUNT`, `QUIZ_COUNT` | `ZERO` ~ `TEN` (`ZERO`, `ONE`, `TWO`, `THREE`, `FOUR`, `FIVE`, `SIX`, `SEVEN`, `EIGHT`, `NINE`, `TEN`) |
+| `AcademicYear` | `COURSE_REVIEW.ACADEMIC_YEAR` | `YEAR_2023`, `YEAR_2024`, `YEAR_2025`, `YEAR_2026`, `YEAR_2027` |
+| `GroupActivity` | `COURSE_REVIEW.GROUP_ACTIVITY` | `NONE`, `SOMETIMES`, `ALWAYS` |
+| `Attendance` | `COURSE_REVIEW.ATTENDANCE` | `NONE`, `ELECTRONIC`, `ROLL_CALL`, `OTHER` |
+| `ExamCount` | `COURSE_REVIEW.EXAM_COUNT` | `ZERO`, `ONE`, `TWO`, `THREE_OR_MORE` |
+| `Frequency` | `COURSE_REVIEW.ASSIGNMENT_FREQUENCY`, `QUIZ_FREQUENCY` | `NONE`, `LOW`, `NORMAL`, `HIGH` |
 | `GradingType` | `COURSE_REVIEW.GRADING_TYPE` | `VERY_GENEROUS`, `GENEROUS`, `NORMAL`, `STRICT`, `VERY_STRICT` |
 | `MaterialType` | `COURSE_MATERIAL_TYPE.MATERIAL_TYPE` | `LECTURE_NOTE`(강의 필기), `SUMMARY`(개념·요약 정리), `PROBLEM_SOLVING`(문제·풀이), `OTHER`(기타) |
 
