@@ -1,5 +1,9 @@
 package com.inu.jeongbobada.domain.course.repository;
 
+import com.inu.jeongbobada.domain.course.dto.response.CourseFilterOptionsResDto.ProfessorOption;
+import com.inu.jeongbobada.domain.course.enums.CourseType;
+import com.inu.jeongbobada.domain.course.enums.Credits;
+import com.inu.jeongbobada.domain.course.enums.Grade;
 import com.inu.jeongbobada.domain.course.entity.CourseOffering;
 import com.inu.jeongbobada.domain.course.dto.response.PopularCourseResDto;
 import org.springframework.data.domain.Page;
@@ -30,39 +34,33 @@ public interface CourseOfferingRepository extends JpaRepository<CourseOffering, 
         """)
     List<PopularCourseResDto> findPopularCourses(Pageable pageable);
 
-    @Query(
-        value = """
-            select offering
-            from CourseOffering offering
-            join fetch offering.course course
-            join fetch offering.professor professor
+    @Query("""
+        select new com.inu.jeongbobada.domain.course.dto.response.CourseFilterOptionsResDto$ProfessorOption(
+            p.professorId, p.professorName)
+        from Professor p
+        where exists (select 1 from CourseOffering o where o.professor = p and o.active = true)
+        order by collate(p.professorName as ucs_basic), p.professorId
+        """)
+    List<ProfessorOption> findActiveProfessors();
+
+    String SEARCH_CONDITIONS = """
             where offering.active = true
-            order by case when :sort = 'rating' then (
-                         select coalesce(avg(case review.rating
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.ONE then 1.0
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.TWO then 2.0
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.THREE then 3.0
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.FOUR then 4.0
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.FIVE then 5.0
-                         end), 0.0)
-                         from CourseReview review
-                         where review.course = course
-                           and review.professor = professor
-                     ) end desc,
-                     collate(course.courseName as ucs_basic) asc,
-                     collate(professor.professorName as ucs_basic) asc,
-                     offering.courseOfferingId asc
-            """,
-        countQuery = """
-            select count(offering)
-            from CourseOffering offering
-            where offering.active = true
-            """
-    )
-    Page<CourseOffering> findAllActive(
-        @Param("sort") String sort,
-        Pageable pageable
-    );
+              and (:grade is null or offering.grade = :grade)
+              and (:category is null or offering.courseType = :category)
+              and (:credit is null or offering.credits = :credit)
+              and (:professorId is null or professor.professorId = :professorId)
+              and (
+                (:keyword = '' and :initialPattern = '')
+                or (:keyword <> '' and (
+                    replace(course.courseName, ' ', '') like concat('%', :keyword, '%') escape '\\'
+                    or replace(professor.professorName, ' ', '') like concat('%', :keyword, '%') escape '\\'
+                ))
+                or (:initialPattern <> '' and (
+                    regexp_like(replace(course.courseName, ' ', ''), :initialPattern)
+                    or regexp_like(replace(professor.professorName, ' ', ''), :initialPattern)
+                ))
+              )
+            """;
 
     @Query(
         value = """
@@ -70,11 +68,7 @@ public interface CourseOfferingRepository extends JpaRepository<CourseOffering, 
             from CourseOffering offering
             join fetch offering.course course
             join fetch offering.professor professor
-            where offering.active = true
-              and (
-                replace(course.courseName, ' ', '') like concat('%', :keyword, '%') escape '\\'
-                or replace(professor.professorName, ' ', '') like concat('%', :keyword, '%') escape '\\'
-              )
+            """ + SEARCH_CONDITIONS + """
             order by case when :sort = 'rating' then (
                          select coalesce(avg(case review.rating
                              when com.inu.jeongbobada.domain.courseReview.enums.Rating.ONE then 1.0
@@ -96,60 +90,15 @@ public interface CourseOfferingRepository extends JpaRepository<CourseOffering, 
             from CourseOffering offering
             join offering.course course
             join offering.professor professor
-            where offering.active = true
-              and (
-                replace(course.courseName, ' ', '') like concat('%', :keyword, '%') escape '\\'
-                or replace(professor.professorName, ' ', '') like concat('%', :keyword, '%') escape '\\'
-              )
-            """
+            """ + SEARCH_CONDITIONS
     )
-    Page<CourseOffering> searchActiveByKeyword(
+    Page<CourseOffering> searchActive(
         @Param("keyword") String keyword,
-        @Param("sort") String sort,
-        Pageable pageable
-    );
-
-    @Query(
-        value = """
-            select offering
-            from CourseOffering offering
-            join fetch offering.course course
-            join fetch offering.professor professor
-            where offering.active = true
-              and (
-                regexp_like(replace(course.courseName, ' ', ''), :initialPattern)
-                or regexp_like(replace(professor.professorName, ' ', ''), :initialPattern)
-              )
-            order by case when :sort = 'rating' then (
-                         select coalesce(avg(case review.rating
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.ONE then 1.0
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.TWO then 2.0
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.THREE then 3.0
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.FOUR then 4.0
-                             when com.inu.jeongbobada.domain.courseReview.enums.Rating.FIVE then 5.0
-                         end), 0.0)
-                         from CourseReview review
-                         where review.course = course
-                           and review.professor = professor
-                     ) end desc,
-                     collate(course.courseName as ucs_basic) asc,
-                     collate(professor.professorName as ucs_basic) asc,
-                     offering.courseOfferingId asc
-            """,
-        countQuery = """
-            select count(offering)
-            from CourseOffering offering
-            join offering.course course
-            join offering.professor professor
-            where offering.active = true
-              and (
-                regexp_like(replace(course.courseName, ' ', ''), :initialPattern)
-                or regexp_like(replace(professor.professorName, ' ', ''), :initialPattern)
-              )
-            """
-    )
-    Page<CourseOffering> searchActiveByInitialConsonant(
         @Param("initialPattern") String initialPattern,
+        @Param("grade") Grade grade,
+        @Param("category") CourseType category,
+        @Param("credit") Credits credit,
+        @Param("professorId") Long professorId,
         @Param("sort") String sort,
         Pageable pageable
     );

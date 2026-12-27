@@ -1,4 +1,8 @@
 package com.inu.jeongbobada.domain.course.controller;
+import com.inu.jeongbobada.domain.course.dto.request.CourseFilter;
+import com.inu.jeongbobada.domain.course.dto.response.CourseFilterOptionsResDto;
+import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import com.inu.jeongbobada.domain.course.dto.response.CoursePageResDto;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -31,9 +35,15 @@ public class CourseController {
     }
 
 
+    @GetMapping("/filters")
+    public ResponseEntity<ApiResponse<CourseFilterOptionsResDto>> getFilterOptions() {
+        return ResponseEntity.ok(ApiResponse.ok(courseService.getFilterOptions()));
+    }
+
     // 과목 목록 조회
     @GetMapping
     public ResponseEntity<ApiResponse<CoursePageResDto>> searchCourseList(
+        @Valid @ParameterObject @ModelAttribute CourseFilter filter,
         @RequestParam(defaultValue = "")
         @Size(max = 50, message = "검색어는 50자 이하여야 합니다.")
         String keyword,
@@ -55,7 +65,7 @@ public class CourseController {
          int size
     ) {
         return ResponseEntity.ok(
-            ApiResponse.ok(courseService.getCourses(keyword, sort, page, size))
+            ApiResponse.ok(courseService.getCourses(keyword, filter, sort, page, size))
         );
     }
 

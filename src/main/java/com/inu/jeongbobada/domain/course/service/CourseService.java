@@ -1,4 +1,9 @@
 package com.inu.jeongbobada.domain.course.service;
+import com.inu.jeongbobada.domain.course.dto.request.CourseFilter;
+import com.inu.jeongbobada.domain.course.dto.response.CourseFilterOptionsResDto;
+import com.inu.jeongbobada.domain.course.enums.CourseType;
+import com.inu.jeongbobada.domain.course.enums.Credits;
+import com.inu.jeongbobada.domain.course.enums.Grade;
 import com.inu.jeongbobada.domain.course.dto.response.CourseDetailResDto;
 import com.inu.jeongbobada.domain.course.dto.response.CourseListResDto;
 import com.inu.jeongbobada.domain.course.dto.response.CourseOfferingResDto;
@@ -26,28 +31,17 @@ public class CourseService {
 
 
     // 과목 리스트 전체 조회 (이번 학기 개설된 강의 기준)
-    public CoursePageResDto getCourses(String keyword, String sort, int page, int size) {
+    public CoursePageResDto getCourses(String keyword, CourseFilter filter, String sort, int page, int size) {
         String normalizedKeyword = keyword.replaceAll("\\s+", "");
         PageRequest pageable = PageRequest.of(page, size);
 
-        Page<CourseOffering> offeringPage;
-
-        if (normalizedKeyword.isEmpty()) {
-            offeringPage = courseOfferingRepository.findAllActive(sort, pageable);
-        } else if (isInitialConsonantKeyword(normalizedKeyword)) {
-            String initialPattern = toInitialConsonantPattern(normalizedKeyword);
-            offeringPage = courseOfferingRepository.searchActiveByInitialConsonant(
-                initialPattern,
-                sort,
-                pageable
-            );
-        } else {
-            offeringPage = courseOfferingRepository.searchActiveByKeyword(
-                escapeLikeWildcards(normalizedKeyword),
-                sort,
-                pageable
-            );
-        }
+        boolean initials = !normalizedKeyword.isEmpty() && isInitialConsonantKeyword(normalizedKeyword);
+        Page<CourseOffering> offeringPage = courseOfferingRepository.searchActive(
+            initials ? "" : escapeLikeWildcards(normalizedKeyword),
+            initials ? toInitialConsonantPattern(normalizedKeyword) : "",
+            filter.grade(), filter.category(), filter.credit(), filter.professorId(),
+            sort, pageable
+        );
 
         List<CourseListResDto> courses = offeringPage.getContent()
             .stream()
@@ -61,6 +55,13 @@ public class CourseService {
             offeringPage.getTotalElements(),
             offeringPage.getTotalPages(),
             offeringPage.hasNext()
+        );
+    }
+
+    public CourseFilterOptionsResDto getFilterOptions() {
+        return new CourseFilterOptionsResDto(
+            List.of(Grade.values()), List.of(CourseType.values()), List.of(Credits.values()),
+            courseOfferingRepository.findActiveProfessors()
         );
     }
 
