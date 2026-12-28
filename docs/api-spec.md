@@ -99,6 +99,23 @@
 {"success":true,"data":[{"courseId":1,"professorId":2,"courseName":"자료구조","credits":"THIRD","courseType":"MAJOR_CORE","averageRating":4.8}]}
 ```
 
+### 관리자 강의 관리
+
+`/api/admin/**`는 ADMIN만 호출할 수 있다 (토큰 없으면 401, 일반 사용자면 403 `FORBIDDEN`).
+
+| Method | Path | 설명 | Request | Response | 상태 |
+|---|---|---|---|---|---|
+| GET | /api/admin/courses | 과목 목록 (숨긴 과목 포함, 과목명순). 과목 하나에 모든 학기·분반이 들어 있다 | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> Query: `keyword` (과목명·교수명 부분 일치, 공백 무시, 최대 50자), `page` (기본 0), `size` (기본 20, 1~50) | 200 <br/> { "success": true, "data": { <br/> "items": [{ "courseId": 1, "courseCode": "0004264", "courseName": "...", "courseDetail": null, "hidden": false, "offerings": [{ 강의 상세의 offerings와 같음 }] }], <br/> "page": 0, "size": 20, "totalElements": 1, "totalPages": 1, "hasNext": false <br/>} } | 구현완료 |
+| POST | /api/admin/courses | 과목과 첫 학기·분반 등록 | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> { <br/> "courseCode": "0004264", "courseName": "...", "courseDetail": "선택", <br/> "offering": { "professorId": 1, "academicYear": 2026, "semester": "SECOND", "section": "001", <br/> "grade": "SECOND", "credits": "THIRD", "courseTime": "월 1,2", "courseType": "MAJOR_CORE", <br/> "evaluationType": "선택", "isOnline": "선택" } <br/>} | 201 <br/> 목록의 `items` 한 건과 같음 | 구현완료 |
+| PATCH | /api/admin/courses/{courseId} | 과목명·소개·숨김 수정 (보낸 값만 바뀜) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> { "courseName": "...", "courseDetail": "...", "hidden": true } | 200 <br/> { "success": true, "data": null } | 구현완료 |
+| POST | /api/admin/courses/{courseId}/offerings | 기존 과목에 학기·분반 추가 | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> 위 `offering`과 같음 | 201 <br/> 강의 상세의 `offerings` 한 건과 같음 | 구현완료 |
+| PATCH | /api/admin/course-offerings/{offeringId} | 학기·분반 수정 (보낸 값만 바뀜) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> 위 `offering`의 필드 중 바꿀 것만 | 200 <br/> { "success": true, "data": null } | 구현완료 |
+
+- 숨긴 과목(`hidden=true`)은 사용자 목록·검색·인기 강의·교수 상세의 강의 목록과 필터의 교수 선택지에서 빠지고, 상세는 404 `COURSE_NOT_FOUND`다. 후기와 학습자료는 지우지 않으며 다시 `false`로 바꾸면 그대로 보인다
+- `courseDetail`에 빈 문자열을 보내면 소개를 지운다. `evaluationType`·`isOnline`은 수정으로 비울 수 없다
+- 중복: 같은 과목 코드 409 `DUPLICATE_COURSE_CODE`, 같은 과목·교수·학기·분반 409 `DUPLICATE_COURSE_OFFERING`. 없는 교수 404 `PROFESSOR_NOT_FOUND`, 없는 학기·분반 404 `OFFERING_NOT_FOUND`
+- 후기는 과목+교수에 연결돼 있어서, 분반의 교수를 바꿔도 이미 쓴 후기는 예전 교수에 남는다
+
 ## 3-1. 학습자료 (material)
 강의 상세의 "학습자료" 탭 (와이어프레임 10번, #187). **모든 API가 로그인 필요**하다 (조회 포함).
 
@@ -224,6 +241,9 @@
 | 404 | `PROFESSOR_NOT_FOUND` | 존재하지 않는 교수 |
 | 404 | `COURSE_NOT_FOUND` | 존재하지 않는 과목 |
 | 404 | `COURSE_OFFERING_NOT_FOUND` | 해당 교수가 개설한 과목이 아님 |
+| 404 | `OFFERING_NOT_FOUND` | 관리자가 수정하려는 학기·분반이 없음 |
+| 409 | `DUPLICATE_COURSE_CODE` | 이미 등록된 과목 코드로 과목을 등록함 |
+| 409 | `DUPLICATE_COURSE_OFFERING` | 같은 과목·교수·학기·분반이 이미 있음 |
 | 409 | `DUPLICATE_COURSE_REVIEW` | 같은 사용자가 동일 과목·교수에 이미 강의평을 작성함 (수강 시기 무관) (동시 요청이 사전 확인을 통과하면 `DUPLICATE_RESOURCE`) |
 | 404 | `MATERIAL_NOT_FOUND` | 존재하지 않는 학습자료 |
 | 403 | `MATERIAL_NOT_OWNER` | 다른 사람이 올린 학습자료를 삭제하려 함 |

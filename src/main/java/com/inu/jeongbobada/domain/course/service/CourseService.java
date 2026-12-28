@@ -13,6 +13,7 @@ import com.inu.jeongbobada.domain.course.entity.CourseOffering;
 import com.inu.jeongbobada.domain.course.exception.CourseErrorCode;
 import com.inu.jeongbobada.domain.course.repository.CourseOfferingRepository;
 import com.inu.jeongbobada.domain.course.repository.CourseRepository;
+import com.inu.jeongbobada.global.common.LikePattern;
 import com.inu.jeongbobada.global.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -37,7 +38,7 @@ public class CourseService {
 
         boolean initials = !normalizedKeyword.isEmpty() && isInitialConsonantKeyword(normalizedKeyword);
         Page<CourseOffering> offeringPage = courseOfferingRepository.searchRepresentative(
-            initials ? "" : escapeLikeWildcards(normalizedKeyword),
+            initials ? "" : LikePattern.escape(normalizedKeyword),
             initials ? toInitialConsonantPattern(normalizedKeyword) : "",
             filter.grade(), filter.category(), filter.credit(), filter.professorId(),
             sort, pageable
@@ -63,14 +64,6 @@ public class CourseService {
             List.of(Grade.values()), List.of(CourseType.values()), List.of(Credits.values()),
             courseOfferingRepository.findOfferingProfessors()
         );
-    }
-
-    // 검색어의 %, _가 LIKE 와일드카드로 해석되면 '%' 한 글자로 전체 강의가 검색된다. 쿼리의 escape '\\'와 짝을 이룬다
-    private String escapeLikeWildcards(String keyword) {
-        return keyword
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_");
     }
 
     private boolean isInitialConsonantKeyword(String keyword) {
@@ -113,10 +106,11 @@ public class CourseService {
 
 
 
-    // 과목 상세 조회 (지난 학기를 포함한 모든 분반, 최근 학기부터)
+    // 과목 상세 조회 (지난 학기를 포함한 모든 분반, 최근 학기부터). 숨긴 과목은 없는 과목과 같이 404다 (#221)
     public CourseDetailResDto getCourse(Long courseId) {
 
         Course course = courseRepository.findById(courseId)
+            .filter(found -> !found.isHidden())
             .orElseThrow(()-> new BusinessException(CourseErrorCode.COURSE_NOT_FOUND));
 
         List<CourseOfferingResDto> offerings = courseOfferingRepository
