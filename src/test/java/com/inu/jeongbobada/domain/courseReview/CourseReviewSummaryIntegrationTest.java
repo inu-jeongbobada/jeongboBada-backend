@@ -11,6 +11,7 @@ import com.inu.jeongbobada.domain.courseReview.enums.Frequency;
 import com.inu.jeongbobada.domain.courseReview.enums.GradingType;
 import com.inu.jeongbobada.domain.courseReview.enums.GroupActivity;
 import com.inu.jeongbobada.domain.courseReview.enums.Rating;
+import com.inu.jeongbobada.domain.courseReview.enums.ReviewSort;
 import com.inu.jeongbobada.domain.courseReview.repository.CourseReviewRepository;
 import com.inu.jeongbobada.domain.professor.entity.Professor;
 import com.inu.jeongbobada.domain.professor.repository.ProfessorRepository;
@@ -21,6 +22,8 @@ import com.inu.jeongbobada.global.file.FileStorage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -91,8 +94,10 @@ class CourseReviewSummaryIntegrationTest {
     @AfterEach
     void cleanUp() {
         if (course != null) {
-            courseReviewRepository.deleteAll(
-                courseReviewRepository.findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId()));
+            for (Professor owner : List.of(professor, otherProfessor)) {
+                courseReviewRepository.deleteAll(courseReviewRepository
+                    .findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), owner.getProfessorId()));
+            }
             courseRepository.delete(course);
         }
         if (professor != null) {
@@ -123,6 +128,48 @@ class CourseReviewSummaryIntegrationTest {
             .andExpect(jsonPath("$.data.averageRating").value(4.0))
             .andExpect(jsonPath("$.data.groupActivity").value("SOMETIMES"))
             .andExpect(jsonPath("$.data.attendance").value("ELECTRONIC"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(ReviewSort.class)
+    void 후기_목록은_선택한_교수의_후기만_반환한다(ReviewSort sort) throws Exception {
+        courseReviewRepository.saveAll(List.of(
+            review(users.get(0), professor, Rating.FIVE, Attendance.ELECTRONIC),
+            review(users.get(0), otherProfessor, Rating.ONE, Attendance.NONE)
+        ));
+
+        mockMvc.perform(get("/api/courses/{courseId}/reviews", course.getCourseId())
+                .param("professorId", professor.getProfessorId().toString())
+                .param("sort", sort.name()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(1))
+            .andExpect(jsonPath("$.data[0].rating").value("FIVE"));
+    }
+
+    @Test
+    void 다른_교수의_후기만_있으면_빈_목록을_반환한다() throws Exception {
+        courseReviewRepository.save(review(users.get(0), otherProfessor, Rating.ONE, Attendance.NONE));
+
+        mockMvc.perform(get("/api/courses/{courseId}/reviews", course.getCourseId())
+                .param("professorId", professor.getProfessorId().toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isArray())
+            .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void 후기_목록에서_교수_ID가_누락되면_400() throws Exception {
+        mockMvc.perform(get("/api/courses/{courseId}/reviews", course.getCourseId()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("professorId"));
+    }
+
+    @Test
+    void 후기_목록에서_없는_교수는_404() throws Exception {
+        mockMvc.perform(get("/api/courses/{courseId}/reviews", course.getCourseId())
+                .param("professorId", Long.toString(Long.MAX_VALUE)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("PROFESSOR_NOT_FOUND"));
     }
 
     @Test

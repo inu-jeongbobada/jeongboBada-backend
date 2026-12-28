@@ -53,17 +53,18 @@ public interface CourseReviewRepository extends JpaRepository<CourseReview, Long
         Pageable pageable
     );
 
-    //  과목별 후기를 작성일 최신순으로 조회 작성일이 같으면 후기 ID 내림차순
-
-    List<CourseReview> findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(Long courseId);
+    List<CourseReview> findAllByCourse_CourseIdAndProfessor_ProfessorIdOrderByCreatedAtDescReviewIdDesc(
+        Long courseId, Long professorId);
 
     //  추천 수가 같으면 작성일 후기 ID 내림차순으로 순서를 결정
-    List<CourseReview> findAllByCourse_CourseIdOrderByLikeCountDescCreatedAtDescReviewIdDesc(Long courseId);
+    List<CourseReview> findAllByCourse_CourseIdAndProfessor_ProfessorIdOrderByLikeCountDescCreatedAtDescReviewIdDesc(
+        Long courseId, Long professorId);
 
 
     @Query("""
         select r from CourseReview r
         where r.course.courseId = :courseId
+          and r.professor.professorId = :professorId
         order by case r.rating
             when com.inu.jeongbobada.domain.courseReview.enums.Rating.FIVE then 5
             when com.inu.jeongbobada.domain.courseReview.enums.Rating.FOUR then 4
@@ -73,5 +74,6 @@ public interface CourseReviewRepository extends JpaRepository<CourseReview, Long
             else 0
         end desc, r.createdAt desc, r.reviewId desc
         """)
-    List<CourseReview> findByCourseIdOrderByRating(@Param("courseId") Long courseId);
+    List<CourseReview> findByCourseAndProfessorOrderByRating(
+        @Param("courseId") Long courseId, @Param("professorId") Long professorId);
 }
