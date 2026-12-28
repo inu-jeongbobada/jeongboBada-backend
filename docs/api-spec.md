@@ -117,6 +117,20 @@
 - 삭제: 다른 사람의 자료 403 `MATERIAL_NOT_OWNER`, 없는 자료 404 `MATERIAL_NOT_FOUND`
 - 수정 기능은 없다 (화면 없음)
 
+## 3-2. 관리자 후기·학습자료 관리
+
+`/api/admin/**`는 ADMIN만 호출할 수 있다 (토큰 없으면 401, 일반 사용자면 403 `FORBIDDEN`).
+
+| Method | Path | 설명 | Request | Response | 상태 |
+|---|---|---|---|---|---|
+| GET | /api/admin/reviews | 전체 후기 목록 (최신순) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> Query (모두 선택): `keyword` (본문 부분 일치, 최대 50자), `courseId`, `academicYear`, `semester`, `rating`, `page` (기본 0), `size` (기본 20, 1~50) | 200 <br/> { "success": true, "data": { <br/> "items": [{ "reviewId": 1, "courseId": 1, "courseName": "...", "professorId": 1, "professorName": "...", "academicYear": "YEAR_2026", "semester": "FIRST", "rating": "FOUR", "content": "...", "createdAt": "...", "updatedAt": "..." }], <br/> "page": 0, "size": 20, "totalElements": 1, "totalPages": 1, "hasNext": false <br/>} } | 구현완료 |
+| DELETE | /api/admin/reviews/{reviewId} | 후기 삭제 | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) | 200 <br/> { "success": true, "data": null } <br/> 없으면 404 `COURSE_REVIEW_NOT_FOUND` | 구현완료 |
+| GET | /api/admin/materials | 전체 학습자료 목록 (최신순) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> Query (모두 선택): `keyword` (제목·작성자 닉네임 부분 일치, 최대 50자), `courseId`, `materialType`, `page` (기본 0), `size` (기본 20, 1~50) | 200 <br/> { "success": true, "data": { <br/> "items": [{ "materialId": 1, "courseId": 1, "courseName": "...", "title": "...", "nickname": "바다", "materialTypes": ["SUMMARY"], "fileName": "정리.pdf", "fileType": "pdf", "fileSize": 1024, "createdAt": "..." }], <br/> "page": 0, "size": 20, "totalElements": 1, "totalPages": 1, "hasNext": false <br/>} } | 구현완료 |
+| DELETE | /api/admin/materials/{materialId} | 학습자료와 첨부 파일 삭제 | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) | 200 <br/> { "success": true, "data": null } <br/> 없으면 404 `MATERIAL_NOT_FOUND` | 구현완료 |
+
+- 후기는 익명이라 관리자에게도 작성자 ID·학번·닉네임을 주지 않는다
+- 자료의 설명과 파일은 기존 상세(`/api/materials/{materialId}`)와 내려받기 API로 본다
+
 ## 4. 커뮤니티 (community)
 | Method | Path | 설명 | 상태 |
 |---|---|---|---|

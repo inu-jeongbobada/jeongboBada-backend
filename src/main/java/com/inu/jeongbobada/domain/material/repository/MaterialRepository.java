@@ -1,6 +1,7 @@
 package com.inu.jeongbobada.domain.material.repository;
 
 import com.inu.jeongbobada.domain.material.entity.Material;
+import com.inu.jeongbobada.domain.material.enums.MaterialType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,6 +20,31 @@ public interface MaterialRepository extends JpaRepository<Material, Long> {
         """,
         countQuery = "select count(m) from Material m where m.course.courseId = :courseId")
     Page<Material> findPageForViewer(@Param("courseId") Long courseId, @Param("viewerId") Long viewerId, Pageable pageable);
+
+    // 관리자 목록. 유형은 @BatchSize로 한 번에 읽는다
+    @Query(value = """
+        select m from Material m join fetch m.user join fetch m.course
+        where (:keyword = ''
+               or lower(m.title) like lower(concat('%', :keyword, '%')) escape '\\'
+               or lower(m.user.nickname) like lower(concat('%', :keyword, '%')) escape '\\')
+          and (:courseId is null or m.course.courseId = :courseId)
+          and (:materialType is null or :materialType member of m.materialTypes)
+        order by m.createdAt desc, m.materialId desc
+        """,
+        countQuery = """
+        select count(m) from Material m
+        where (:keyword = ''
+               or lower(m.title) like lower(concat('%', :keyword, '%')) escape '\\'
+               or lower(m.user.nickname) like lower(concat('%', :keyword, '%')) escape '\\')
+          and (:courseId is null or m.course.courseId = :courseId)
+          and (:materialType is null or :materialType member of m.materialTypes)
+        """)
+    Page<Material> searchForAdmin(
+        @Param("keyword") String keyword,
+        @Param("courseId") Long courseId,
+        @Param("materialType") MaterialType materialType,
+        Pageable pageable
+    );
 
     @Query("select m from Material m join fetch m.user where m.materialId = :materialId")
     Optional<Material> findWithUserById(@Param("materialId") Long materialId);
