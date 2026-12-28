@@ -24,6 +24,9 @@
 | GET | /api/admin/verifications/{userId} | 가입 검토 상세 + 서류 열람 주소 (관리자) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) | 200 <br/> { "success": true, "data": { <br/> "applicant": { 목록 항목과 같음 }, <br/> "documentUrl": "https://...(5분 뒤 만료)" <br/>} } | 구현완료 |
 | POST | /api/admin/verifications/{userId}/approve | 가입 승인 (관리자) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) | 200 <br/> { "success": true, "data": null } | 구현완료 |
 | POST | /api/admin/verifications/{userId}/reject | 가입 거절 (관리자) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> { <br/> "reason": "필수, 200자 이하" <br/>} | 200 <br/> { "success": true, "data": null } | 구현완료 |
+| GET | /api/admin/users | 회원 목록 (관리자, 최근 가입순) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) <br/> Query (모두 선택): `keyword` (최대 100자), `status` = `PENDING` / `REJECTED` / `LOCKED` / `ACTIVE`, `page` (기본 0), `size` (기본 20, 1~50) | 200 <br/> { "success": true, "data": { <br/> "items": [{ "userId": 1, "nickname": "바다", "studentId": "2022***12", "email": "co***@inu.ac.kr", "status": "LOCKED", "joinedAt": "...", "reviewCount": 2, "materialCount": 1, "lockedUntil": "..." }], <br/> "page": 0, "size": 20, "totalElements": 1, "totalPages": 1, "hasNext": false <br/>} } | 구현완료 |
+| GET | /api/admin/users/{userId} | 회원 상세 (관리자) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) | 200 <br/> 목록의 `items` 한 건과 같음 | 구현완료 |
+| POST | /api/admin/users/{userId}/unlock | 로그인 잠금 해제 (관리자) | Header: <br/> `Authorization: Bearer {accessToken}` (ADMIN) | 200 <br/> { "success": true, "data": null } | 구현완료 |
 
 - 닉네임 중복확인은 **닉네임만 제공**한다. 학번/이메일 중복확인은 제공하지 않음 (이 학번/이메일로 가입돼 있다는 걸 누구나 조회할 수 있게 되는 user enumeration 방지) — 가입 시도 시 409로만 안내. 확인 시점과 실제 가입 시점 사이에 다른 사람이 선점할 수 있어 최종 검증은 `signup`에서 다시 함
 - 회원가입에 `email`이 **필수**로 추가됨 (비밀번호 찾기용). 이미 가입된 이메일이면 409. 대소문자/앞뒤 공백은 무시하고 비교
@@ -52,6 +55,10 @@
   - 상세의 `documentUrl`은 **5분 뒤 만료**된다. 만료되면 상세를 다시 조회해 새 주소를 받는다. 서류가 없으면 null, 주소를 만들지 못하면 503 `FILE_URL_FAILED`
   - 승인·거절하면 서류를 바로 삭제하고 결과 메일을 보낸다. 메일·삭제가 실패해도 처리는 유지된다(서버 로그로 확인). 거절 사유는 필수다(비우거나 공백만 보내면 400 `INVALID_INPUT_VALUE`). 앞뒤 공백을 지워 저장하고 메일·로그인 팝업에 그대로 보여준다
   - 승인 대기가 아닌 계정을 처리하면 409 `VERIFICATION_ALREADY_PROCESSED`, 없는 사용자는 404 `USER_NOT_FOUND`
+- 관리자 회원 관리(`/api/admin/users`)도 **ADMIN만** 호출할 수 있다. 없는 회원은 404 `USER_NOT_FOUND`
+  - 학번과 이메일은 서버에서 가려서 준다. 검색은 닉네임은 부분 일치, **학번·이메일은 전체가 같을 때만** 찾는다 (일부로 찾아지면 가린 값을 한 글자씩 알아낼 수 있다)
+  - `status`: 승인 대기 `PENDING`, 반려 `REJECTED`, 승인된 회원 중 로그인 잠금 `LOCKED`, 나머지 `ACTIVE`. `lockedUntil`은 `LOCKED`일 때만 있다
+  - 후기는 익명이라 `reviewCount`(개수)만 준다. 잠금 해제는 실패 횟수도 0으로 되돌리며, 잠기지 않은 회원에게 호출해도 200이다
 - 비밀번호 찾기: `send-code`는 학번이 없거나 이메일이 다르면 404 `PASSWORD_RESET_ACCOUNT_NOT_FOUND`, 60초 안에 재요청하면 429 `VERIFICATION_CODE_RESEND_TOO_FAST`, 재발송을 다 쓰면 429 `PASSWORD_RESET_RESEND_LIMIT_EXCEEDED`, 발송 실패는 503 `EMAIL_SEND_FAILED`. 인증코드는 6자리, 5분 유효. 재발송은 첫 발송을 빼고 하루 5회(한국 시간 자정에 초기화)이고, `resendCount`는 첫 발송이면 0, 재발송이면 n/5회의 n이다
 - 내 정보 조회(`GET /api/users/me`)는 **본인 전용**이라 `studentId`·`email`을 내려준다. `email`은 이메일 기능 이전 가입자면 null, `department`는 가입 때 받지 않아 **현재 항상 null**. `role`은 `USER` 또는 `ADMIN`으로, 프론트가 관리자 화면을 보여줄지 정하는 용도다 (관리자 API는 서버가 따로 403으로 막는다). 이름·학년·부전공·프로필 사진은 마이페이지 디자인 확정 후 추가 예정(필드 추가만 하므로 기존 클라이언트는 영향 없음)
 - 비밀번호 찾기: 서버는 `verify-code` 통과를 기억하지 않는다 — 화면에서 다음 단계로 넘어가는 용도이고, 재설정 요청(`/api/auth/password-reset`)에도 **같은 `code`를 다시 보내야** 한다
