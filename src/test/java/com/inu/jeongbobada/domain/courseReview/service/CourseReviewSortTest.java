@@ -42,7 +42,7 @@ class CourseReviewSortTest {
             case RATING -> when(reviews.findByCourseIdOrderByRating(1L)).thenReturn(result);
         }
 
-        var response = service.getReviews(1L, sort);
+        var response = service.getReviews(null, 1L, sort);
         assertThat(response).extracting(dto -> dto.reviewId()).containsExactly(8L, 3L);
         assertThat(response.getFirst().rating()).isEqualTo(Rating.FIVE);
         switch (sort) {
@@ -55,7 +55,7 @@ class CourseReviewSortTest {
 
     @Test
     void missingCourseReturnsNotFound() {
-        assertThatThrownBy(() -> service.getReviews(1L, ReviewSort.LATEST))
+        assertThatThrownBy(() -> service.getReviews(null, 1L, ReviewSort.LATEST))
             .isInstanceOfSatisfying(BusinessException.class,
                 ex -> assertThat(ex.getErrorCode()).isEqualTo(CourseErrorCode.COURSE_NOT_FOUND));
         verifyNoInteractions(reviews);
@@ -65,6 +65,6 @@ class CourseReviewSortTest {
     void courseWithoutReviewsReturnsEmptyList() {
         when(courses.existsById(1L)).thenReturn(true);
         when(reviews.findByCourseIdOrderByRating(1L)).thenReturn(List.of());
-        assertThat(service.getReviews(1L, ReviewSort.RATING)).isEmpty();
+        assertThat(service.getReviews(null, 1L, ReviewSort.RATING)).isEmpty();
     }
 }

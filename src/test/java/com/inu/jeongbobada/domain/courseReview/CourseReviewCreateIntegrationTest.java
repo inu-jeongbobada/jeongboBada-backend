@@ -34,6 +34,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -42,6 +43,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -410,6 +413,39 @@ class CourseReviewCreateIntegrationTest {
             .header("Authorization", "Bearer " + accessToken)
             .contentType(MediaType.APPLICATION_JSON)
             .content(body));
+    }
+
+    // #209: 정렬만 보면 내 후기가 마지막인 상황(최신순에서는 가장 오래됨, 별점순에서는 가장 낮음)을 만든다
+    @ParameterizedTest
+    @ValueSource(strings = {"LATEST", "RATING", "RECOMMENDED"})
+    void 내_후기는_어느_정렬에서도_맨_위에_나오고_나머지는_정렬_순서를_유지한다(String sort) throws Exception {
+        String body = VALID_BODY.formatted(professor.getProfessorId());
+        String myToken = login();
+        createReview(myToken, body.replace("FOUR", "ONE")).andExpect(status().isOk());
+        createReview(login(signupAdditionalUser()), body.replace("FOUR", "THREE")).andExpect(status().isOk());
+        createReview(login(signupAdditionalUser()), body.replace("FOUR", "FIVE")).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/courses/{courseId}/reviews", course.getCourseId()).param("sort", sort)
+                .header("Authorization", "Bearer " + myToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[*].rating").value(contains("ONE", "FIVE", "THREE")))
+            .andExpect(jsonPath("$.data[*].isMine").value(contains(true, false, false)));
+    }
+
+    @Test
+    void 다른_사용자와_비로그인_조회에서는_내_후기가_아니고_작성자_정보도_없다() throws Exception {
+        createReview(login(), VALID_BODY.formatted(professor.getProfessorId())).andExpect(status().isOk());
+        String otherToken = login(signupAdditionalUser());
+
+        for (MockHttpServletRequestBuilder request : List.of(
+            get("/api/courses/{courseId}/reviews", course.getCourseId()),
+            get("/api/courses/{courseId}/reviews", course.getCourseId()).header("Authorization", "Bearer " + otherToken))) {
+            mockMvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].isMine").value(false))
+                .andExpect(jsonPath("$.data[0].keys()").value(containsInAnyOrder(
+                    "reviewId", "rating", "content", "academicYear", "semester", "updatedAt", "createdAt", "isMine")));
+        }
     }
 
     @Test

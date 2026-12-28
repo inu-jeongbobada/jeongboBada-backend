@@ -20,6 +20,9 @@ public record ReviewResDto(
 
     LocalDateTime updatedAt,
 
-    LocalDateTime createdAt
+    LocalDateTime createdAt,
+
+    // 수정·삭제 버튼 표시용. 후기는 익명이라 작성자 정보 대신 이 값만 준다
+    boolean isMine
 ){
 }
