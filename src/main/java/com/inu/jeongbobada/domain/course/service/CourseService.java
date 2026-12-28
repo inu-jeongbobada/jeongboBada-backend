@@ -1,4 +1,9 @@
 package com.inu.jeongbobada.domain.course.service;
+import com.inu.jeongbobada.domain.course.dto.request.CourseFilter;
+import com.inu.jeongbobada.domain.course.dto.response.CourseFilterOptionsResDto;
+import com.inu.jeongbobada.domain.course.enums.CourseType;
+import com.inu.jeongbobada.domain.course.enums.Credits;
+import com.inu.jeongbobada.domain.course.enums.Grade;
 import com.inu.jeongbobada.domain.course.dto.response.CourseDetailResDto;
 import com.inu.jeongbobada.domain.course.dto.response.CourseListResDto;
 import com.inu.jeongbobada.domain.course.dto.response.CourseOfferingResDto;
@@ -25,29 +30,18 @@ public class CourseService {
     private final CourseOfferingRepository courseOfferingRepository;
 
 
-    // 과목 리스트 전체 조회 (분반·학기를 합쳐 과목+교수당 한 줄)
-    public CoursePageResDto getCourses(String keyword, String sort, int page, int size) {
+    // 과목 리스트 전체 조회 (과목·교수별 최신 학기 첫 분반 기준)
+    public CoursePageResDto getCourses(String keyword, CourseFilter filter, String sort, int page, int size) {
         String normalizedKeyword = keyword.replaceAll("\\s+", "");
         PageRequest pageable = PageRequest.of(page, size);
 
-        Page<CourseOffering> offeringPage;
-
-        if (normalizedKeyword.isEmpty()) {
-            offeringPage = courseOfferingRepository.findAllRepresentative(sort, pageable);
-        } else if (isInitialConsonantKeyword(normalizedKeyword)) {
-            String initialPattern = toInitialConsonantPattern(normalizedKeyword);
-            offeringPage = courseOfferingRepository.searchRepresentativeByInitialConsonant(
-                initialPattern,
-                sort,
-                pageable
-            );
-        } else {
-            offeringPage = courseOfferingRepository.searchRepresentativeByKeyword(
-                escapeLikeWildcards(normalizedKeyword),
-                sort,
-                pageable
-            );
-        }
+        boolean initials = !normalizedKeyword.isEmpty() && isInitialConsonantKeyword(normalizedKeyword);
+        Page<CourseOffering> offeringPage = courseOfferingRepository.searchRepresentative(
+            initials ? "" : escapeLikeWildcards(normalizedKeyword),
+            initials ? toInitialConsonantPattern(normalizedKeyword) : "",
+            filter.grade(), filter.category(), filter.credit(), filter.professorId(),
+            sort, pageable
+        );
 
         List<CourseListResDto> courses = offeringPage.getContent()
             .stream()
@@ -61,6 +55,13 @@ public class CourseService {
             offeringPage.getTotalElements(),
             offeringPage.getTotalPages(),
             offeringPage.hasNext()
+        );
+    }
+
+    public CourseFilterOptionsResDto getFilterOptions() {
+        return new CourseFilterOptionsResDto(
+            List.of(Grade.values()), List.of(CourseType.values()), List.of(Credits.values()),
+            courseOfferingRepository.findOfferingProfessors()
         );
     }
 

@@ -129,6 +129,71 @@ class CourseKeywordSearchIntegrationTest {
     }
 
     @Test
+    void 검색어_없이_필터를_조합하고_검색과_정렬에도_적용한다() throws Exception {
+        String professorId = professor.getProfessorId().toString();
+        mockMvc.perform(get("/api/courses").param("grade", "SECOND").param("credit", "THIRD")
+                .param("category", "MAJOR_CORE").param("professorId", professorId)
+                .param("size", "1").param("sort", "rating"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.totalElements").value(1))
+            .andExpect(jsonPath("$.data.courses[0].courseId").value(course.getCourseId()));
+
+        for (String keyword : List.of("자료구조" + uniqueSuffix, "ㄱㅅㅈㄹㄱㅈ")) {
+            mockMvc.perform(get("/api/courses").param("keyword", keyword).param("professorId", professorId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1));
+            for (String[] condition : List.of(
+                new String[]{"grade", "FIRST"}, new String[]{"credit", "SECOND"},
+                new String[]{"category", "MAJOR_ADVANCED"},
+                new String[]{"professorId", inactiveProfessor.getProfessorId().toString()})) {
+                mockMvc.perform(get("/api/courses").param("keyword", keyword)
+                        .param(condition[0], condition[1]))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.courses").isEmpty())
+                    .andExpect(jsonPath("$.data.totalElements").value(0));
+            }
+        }
+    }
+
+    @Test
+    void 잘못된_필터는_400을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/courses").param("grade", "FIFTH"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/courses").param("professorId", "0"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 필터_옵션에는_지난_학기만_담당한_교수도_한번씩_포함된다() throws Exception {
+        CourseOffering another = courseOfferingRepository.save(new CourseOffering(
+            inactiveCourse, professor, 2026, Semester.SECOND, "001", Grade.THIRD, Credits.SECOND,
+            "목 1,2", CourseType.MAJOR_ADVANCED, EvaluationType.RELATIVE, IsOnline.OFFLINE
+        ));
+        try {
+            mockMvc.perform(get("/api/courses").param("professorId", professor.getProfessorId().toString())
+                    .param("grade", "").param("category", "").param("credit", "")
+                    .param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.totalPages").value(2))
+                .andExpect(jsonPath("$.data.courses.length()").value(1))
+                .andExpect(jsonPath("$.data.hasNext").value(false));
+
+            mockMvc.perform(get("/api/courses/filters"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grades", hasItem("SECOND")))
+                .andExpect(jsonPath("$.data.categories", hasItem("MAJOR_CORE")))
+                .andExpect(jsonPath("$.data.credits", hasItem("THIRD")))
+                .andExpect(jsonPath("$.data.professors[?(@.professorId == " + professor.getProfessorId()
+                    + ")].professorName", contains(professor.getProfessorName())))
+                .andExpect(jsonPath("$.data.professors[*].professorId",
+                    hasItem(inactiveProfessor.getProfessorId().intValue())));
+        } finally {
+            courseOfferingRepository.delete(another);
+        }
+    }
+
+    @Test
     void 강의명과_교수명을_부분_일치로_검색한다() throws Exception {
         mockMvc.perform(get("/api/courses")
                 .param("keyword", "자료구조" + uniqueSuffix))
