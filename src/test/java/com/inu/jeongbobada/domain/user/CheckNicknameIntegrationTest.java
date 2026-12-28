@@ -4,6 +4,8 @@ import com.inu.jeongbobada.domain.user.repository.UserRepository;
 import com.inu.jeongbobada.global.file.FileStorage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -55,11 +57,28 @@ class CheckNicknameIntegrationTest {
 
     @Test
     void 아무도_안_쓰는_닉네임은_사용_가능하다() throws Exception {
-        String unusedNickname = "free" + ThreadLocalRandom.current().nextInt(100_000_000);
+        String unusedNickname = "free" + ThreadLocalRandom.current().nextInt(1_000_000);
 
         mockMvc.perform(get("/api/auth/check-nickname").param("nickname", unusedNickname))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.available").value(true));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"가나", "가나다라마바사아자차"})
+    void 길이_경계인_2자와_10자는_확인할_수_있다(String nickname) throws Exception {
+        mockMvc.perform(get("/api/auth/check-nickname").param("nickname", nickname))
+            .andExpect(status().isOk());
+    }
+
+    // #208: 가입할 수 없는 닉네임을 사용 가능하다고 답하지 않는다
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  ", "a", "abcdefghijk", "바다_1", "바다!", "바 다"})
+    void 가입할_수_없는_형식이면_400이고_errors에_nickname이_담긴다(String nickname) throws Exception {
+        mockMvc.perform(get("/api/auth/check-nickname").param("nickname", nickname))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_INPUT_VALUE"))
+            .andExpect(jsonPath("$.errors[0].field").value("nickname"));
     }
 
     @Test

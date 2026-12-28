@@ -11,6 +11,9 @@ import com.inu.jeongbobada.domain.user.service.AuthService;
 import com.inu.jeongbobada.global.common.ApiResponse;
 import com.inu.jeongbobada.global.exception.code.GlobalErrorCode;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,7 +47,17 @@ public class AuthController {
 
     // 가입 폼에서 제출 전 실시간으로 사용 가능 여부를 확인하는 용도. 학번/이메일은 user enumeration 방지를 위해 제공하지 않음 (docs/auth-architecture.md 9번 참고)
     @GetMapping("/check-nickname")
-    public ResponseEntity<ApiResponse<NicknameCheckResponse>> checkNickname(@RequestParam String nickname) {
+    public ResponseEntity<ApiResponse<NicknameCheckResponse>> checkNickname(
+        // 가입(SignupRequest)과 같은 규칙. 가입할 수 없는 닉네임을 사용 가능하다고 답하지 않게 한다 (#208)
+        @RequestParam
+        @NotBlank(message = "닉네임은 필수입니다.")
+        @Size(min = 2, max = 10, message = "닉네임은 2자 이상 10자 이하여야 합니다.")
+        @Pattern(
+            regexp = "^[가-힣a-zA-Z0-9]+$",
+            message = "닉네임은 한글, 영문, 숫자만 사용할 수 있습니다."
+        )
+        String nickname
+    ) {
         NicknameCheckResponse checkResponse = authService.checkNicknameAvailability(nickname);
 
         ApiResponse<NicknameCheckResponse> response = ApiResponse.ok(checkResponse);
