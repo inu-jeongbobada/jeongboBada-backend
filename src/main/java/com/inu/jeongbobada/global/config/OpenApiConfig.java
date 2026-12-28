@@ -28,6 +28,8 @@ public class OpenApiConfig {
     public static final String BEARER_SCHEME_NAME = "bearerAuth";
 
     private static final String ERROR_SCHEMA = "ErrorResponse";
+    // 컨트롤러에서 404 같은 에러 응답을 직접 문서화할 때 쓴다
+    public static final String ERROR_SCHEMA_REF = "#/components/schemas/" + ERROR_SCHEMA;
     private static final String ERROR_CODE_TABLE_URL =
         "https://github.com/inu-jeongbobada/jeongboBada-backend/blob/develop/docs/api-spec.md#에러-코드";
 
@@ -49,7 +51,7 @@ public class OpenApiConfig {
                     자물쇠가 있는 API는 로그인이 필요하다. `POST /api/auth/login`으로 받은 accessToken을 Authorize에 넣고 호출한다.
 
                     에러 응답은 모두 `{ success: false, code, message, errors? }` 형식이다. 프론트는 `code`로 분기한다.
-                    각 API에는 공통 에러(400/401/500)만 표시돼 있고, 도메인별 code(예: 409 `DUPLICATE_NICKNAME`)는 \
+                    각 API에는 공통 에러(400/401/500, 관리자 API는 403)와 일부 404만 표시돼 있고, 도메인별 code(예: 409 `DUPLICATE_NICKNAME`)는 \
                     [에러 코드 표](%s)를 참고한다.""".formatted(ERROR_CODE_TABLE_URL)))
             .components(new Components()
                 .addSecuritySchemes(BEARER_SCHEME_NAME, bearerScheme));
@@ -68,7 +70,7 @@ public class OpenApiConfig {
                 openApi.setComponents(new Components());
             }
             openApi.getComponents().addSchemas(ERROR_SCHEMA, errorResponseSchema());
-            openApi.getPaths().values().forEach(pathItem -> pathItem.readOperations().forEach(operation -> {
+            openApi.getPaths().forEach((path, pathItem) -> pathItem.readOperations().forEach(operation -> {
                 ApiResponses responses = operation.getResponses() != null ? operation.getResponses() : new ApiResponses();
                 if (acceptsInput(operation)) {
                     responses.putIfAbsent("400", errorResponse(
@@ -80,6 +82,12 @@ public class OpenApiConfig {
                     responses.putIfAbsent("401", errorResponse(
                         "로그인 필요 — access token 없음/만료/위조. reissue 후 다시 호출",
                         Map.of("success", false, "code", "AUTHENTICATION_REQUIRED", "message", "인증이 필요합니다")));
+                }
+                // SecurityConfig가 /api/admin/** 전체를 ADMIN만 허용한다
+                if (path.startsWith("/api/admin/")) {
+                    responses.putIfAbsent("403", errorResponse(
+                        "관리자가 아님",
+                        Map.of("success", false, "code", "FORBIDDEN", "message", "권한이 없습니다")));
                 }
                 responses.putIfAbsent("500", errorResponse(
                     "서버 오류",
@@ -98,7 +106,7 @@ public class OpenApiConfig {
         return new ApiResponse()
             .description(description)
             .content(new Content().addMediaType("application/json", new MediaType()
-                .schema(new Schema<>().$ref("#/components/schemas/" + ERROR_SCHEMA))
+                .schema(new Schema<>().$ref(ERROR_SCHEMA_REF))
                 .example(example)));
     }
 

@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 // 가입 폼(multipart/form-data). 가입 정보와 재학 증빙 서류를 한 요청으로 받는다 (#142)
 public record SignupRequest(
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "학번은 필수입니다.")
     @Pattern(
             regexp = "\\d{9}",
@@ -17,6 +18,7 @@ public record SignupRequest(
     )
     String studentId,
 
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "비밀번호는 필수입니다.")
     @Size(min = 8, max = 64, message = "비밀번호는 8자 이상 64자 이하여야 합니다.")
     @BcryptLength
@@ -26,6 +28,7 @@ public record SignupRequest(
     )
     String password,
 
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "닉네임은 필수입니다.")
     @Size(min = 2, max = 10, message = "닉네임은 2자 이상 10자 이하여야 합니다.")
     @Pattern(
@@ -35,13 +38,14 @@ public record SignupRequest(
     String nickname,
 
     // 비밀번호 찾기용. 재설정 때 즉석으로 받으면 타인 계정을 탈취할 수 있어서 가입 때 미리 받아둔다.
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "이메일은 필수입니다.")
     @Size(max = 100, message = "이메일은 100자 이하여야 합니다.")
     @Email(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", message = "올바른 이메일 형식이 아닙니다.")
     String email,
 
     // 재학 증빙 서류. 비어 있을 때 기본 400 대신 FILE_EMPTY로 안내하도록 여기서는 검사하지 않고 FileStorage가 검사한다
-    @Schema(description = "재학 증빙 서류 (pdf·jpg, 최대 10MB, 1개)", type = "string", format = "binary")
+    @Schema(description = "재학 증빙 서류 (pdf·jpg, 최대 10MB, 1개)", type = "string", format = "binary", requiredMode = Schema.RequiredMode.REQUIRED)
     MultipartFile file
 ) {
 }

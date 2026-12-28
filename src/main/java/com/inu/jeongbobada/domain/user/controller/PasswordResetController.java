@@ -6,6 +6,7 @@ import com.inu.jeongbobada.domain.user.dto.PasswordResetSendCodeResponse;
 import com.inu.jeongbobada.domain.user.dto.PasswordResetVerifyCodeRequest;
 import com.inu.jeongbobada.domain.user.service.PasswordResetService;
 import com.inu.jeongbobada.global.common.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ public class PasswordResetController {
 
     private final PasswordResetService passwordResetService;
 
+    @Operation(summary = "비밀번호 찾기 인증코드 발송")
     @PostMapping("/send-code")
     public ResponseEntity<ApiResponse<PasswordResetSendCodeResponse>> sendCode(@Valid @RequestBody PasswordResetSendCodeRequest request) {
         ApiResponse<PasswordResetSendCodeResponse> response =
@@ -30,6 +32,7 @@ public class PasswordResetController {
     }
 
     // 코드가 맞는지만 확인 (코드는 소모되지 않음)
+    @Operation(summary = "비밀번호 찾기 인증코드 확인")
     @PostMapping("/verify-code")
     public ResponseEntity<ApiResponse<Void>> verifyCode(@Valid @RequestBody PasswordResetVerifyCodeRequest request) {
         passwordResetService.verifyCode(request.studentId(), request.code());
@@ -38,6 +41,7 @@ public class PasswordResetController {
         return ResponseEntity.status(response.httpStatus()).body(response);
     }
 
+    @Operation(summary = "비밀번호 재설정")
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody PasswordResetRequest request) {
         passwordResetService.resetPassword(request.studentId(), request.code(), request.newPassword());

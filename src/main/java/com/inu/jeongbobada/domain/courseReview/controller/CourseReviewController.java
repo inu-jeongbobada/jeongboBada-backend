@@ -9,6 +9,9 @@ import com.inu.jeongbobada.domain.courseReview.service.CourseReviewService;
 import com.inu.jeongbobada.domain.user.security.CustomUserDetails;
 import com.inu.jeongbobada.global.common.ApiResponse;
 import com.inu.jeongbobada.global.config.OpenApiConfig;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +32,7 @@ public class CourseReviewController {
 
     // SecurityConfig에서 POST만 authenticated() — Swagger에도 로그인 필요로 표시
     @SecurityRequirement(name = OpenApiConfig.BEARER_SCHEME_NAME)
+    @Operation(summary = "강의 후기 작성")
     @PostMapping("/{courseId}/reviews")
     // ApiResponse로 감싼 응답을 반환
     public ResponseEntity<ApiResponse<String>> createReview(
@@ -46,6 +50,10 @@ public class CourseReviewController {
 
     //과목 후기 조회
 
+    @Operation(summary = "강의 후기 목록 조회")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없는 과목 — COURSE_NOT_FOUND",
+        content = @Content(mediaType = "application/json", schema = @Schema(ref = OpenApiConfig.ERROR_SCHEMA_REF)))
     @GetMapping("/{courseId}/reviews")
 
     public ResponseEntity<ApiResponse<List<ReviewResDto>>> getReviews(
@@ -66,6 +74,7 @@ public class CourseReviewController {
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 
+    @Operation(summary = "교수별 강의 후기 요약 조회")
     @GetMapping("/{courseId}/reviews/summary")
     public ResponseEntity<ApiResponse<ReviewSummaryResDto>> getReviewSummary(
         @PathVariable Long courseId,
@@ -78,6 +87,7 @@ public class CourseReviewController {
 
     // 본인이 작성한 과목 후기 삭제
     @SecurityRequirement(name = OpenApiConfig.BEARER_SCHEME_NAME)
+    @Operation(summary = "내 강의 후기 삭제")
     @DeleteMapping("/{courseId}/reviews/{reviewId}")
     public ResponseEntity<ApiResponse<String>> deleteReview(
         @PathVariable Long courseId,
@@ -91,6 +101,7 @@ public class CourseReviewController {
 
     // 본인이 작성한 과목 후기 수정
     @SecurityRequirement(name = OpenApiConfig.BEARER_SCHEME_NAME)
+    @Operation(summary = "내 강의 후기 수정")
     @PutMapping("/{courseId}/reviews/{reviewId}")
     public ResponseEntity<ApiResponse<String>> updateReview(
         @PathVariable Long courseId,
