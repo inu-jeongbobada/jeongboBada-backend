@@ -232,8 +232,8 @@ PASS 본인인증은 소모임 프로젝트 규모에 비해 비용·행정 부�
 - [ ] [이슈 #98](https://github.com/inu-jeongbobada/jeongboBada-backend/issues/98)의 재학생 인증이 실제로 구현되면, 그때 보유하게 될 신원 확인 데이터를 정식 계정 복구 경로로 쓸지 재검토
 
 **구현 완료**
-- [x] `GET /api/auth/check-nickname?nickname=` (`{ "available": true|false }`) — `AuthController`/`AuthService.checkNicknameAvailability`, `UserRepository.existsByNickname`
-- [x] 통합 테스트(`CheckNicknameIntegrationTest`) — 미사용 닉네임/이미 가입된 닉네임 두 케이스
+- [x] `GET /api/auth/check-nickname?nickname=` (`{ "available": true|false }`) — `AuthController`/`AuthService.checkNicknameAvailability`, `UserRepository.existsByNickname`. 가입과 같은 형식(2~10자, 한글·영문·숫자)이 아니면 400 (#208)
+- [x] 통합 테스트(`CheckNicknameIntegrationTest`) — 미사용 닉네임/이미 가입된 닉네임/가입할 수 없는 형식
 
 # 예상 브랜치
 - feat/security-config
