@@ -50,15 +50,16 @@ public class CourseReviewController {
 
     //과목 후기 조회
 
-    @Operation(summary = "강의 후기 목록 조회")
+    @Operation(summary = "교수별 강의 후기 목록 조회")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공", useReturnTypeSchema = true)
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없는 과목 — COURSE_NOT_FOUND",
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없는 과목 — COURSE_NOT_FOUND / 없는 교수 — PROFESSOR_NOT_FOUND",
         content = @Content(mediaType = "application/json", schema = @Schema(ref = OpenApiConfig.ERROR_SCHEMA_REF)))
     @GetMapping("/{courseId}/reviews")
 
     public ResponseEntity<ApiResponse<List<ReviewResDto>>> getReviews(
         @AuthenticationPrincipal CustomUserDetails user,
         @PathVariable Long courseId,
+        @RequestParam Long professorId,
         @RequestParam(defaultValue = "LATEST") ReviewSort sort
     ) {
 
@@ -70,7 +71,7 @@ public class CourseReviewController {
 
 
         Long viewerId = user != null ? user.getUserId() : null;
-        List<ReviewResDto> response = courseReviewService.getReviews(viewerId, courseId, sort);
+        List<ReviewResDto> response = courseReviewService.getReviews(viewerId, courseId, professorId, sort);
 
         return ResponseEntity.ok(ApiResponse.ok(response));
     }

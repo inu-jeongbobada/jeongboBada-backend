@@ -139,7 +139,7 @@ class CourseReviewCreateIntegrationTest {
     @AfterEach
     void cleanUp() {
         courseReviewRepository.deleteAll(
-            courseReviewRepository.findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId()));
+            courseReviewRepository.findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), professor.getProfessorId()));
         courseOfferingRepository.delete(offering);
         courseRepository.delete(course);
         professorRepository.delete(professor);
@@ -157,7 +157,7 @@ class CourseReviewCreateIntegrationTest {
             .andExpect(jsonPath("$.success").value(true));
 
         CourseReview review = courseReviewRepository
-            .findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId())
+            .findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), professor.getProfessorId())
             .getFirst();
         assertThat(review.getAcademicYear()).isEqualTo(AcademicYear.YEAR_2026);
         assertThat(review.getSemester()).isEqualTo(Semester.FIRST);
@@ -179,7 +179,7 @@ class CourseReviewCreateIntegrationTest {
             .replace("FIRST", term.name());
         createReview(login(), body).andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/courses/{courseId}/reviews", course.getCourseId()))
+        mockMvc.perform(reviewListRequest())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[0].academicYear").value("YEAR_2027"))
             .andExpect(jsonPath("$.data[0].semester").value(term.name()));
@@ -200,7 +200,7 @@ class CourseReviewCreateIntegrationTest {
             .andExpect(jsonPath("$.code").value("DUPLICATE_COURSE_REVIEW"));
 
         assertThat(courseReviewRepository
-            .findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId()))
+            .findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), professor.getProfessorId()))
             .hasSize(1);
     }
 
@@ -228,7 +228,7 @@ class CourseReviewCreateIntegrationTest {
         createReview(login(), VALID_BODY.formatted(professor.getProfessorId()))
             .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/courses/{courseId}/reviews", course.getCourseId()))
+        mockMvc.perform(reviewListRequest())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[0].academicYear").value("YEAR_2026"))
             .andExpect(jsonPath("$.data[0].semester").value("FIRST"));
@@ -291,7 +291,7 @@ class CourseReviewCreateIntegrationTest {
         createReview(token, body).andExpect(status().isOk());
 
         CourseReview review = courseReviewRepository
-            .findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId())
+            .findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), professor.getProfessorId())
             .getFirst();
 
         mockMvc.perform(delete("/api/courses/{courseId}/reviews/{reviewId}",
@@ -312,7 +312,7 @@ class CourseReviewCreateIntegrationTest {
             .andExpect(status().isOk());
 
         Long reviewId = courseReviewRepository
-            .findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId())
+            .findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), professor.getProfessorId())
             .getFirst()
             .getReviewId();
 
@@ -343,7 +343,7 @@ class CourseReviewCreateIntegrationTest {
             .andExpect(status().isOk());
 
         CourseReview review = courseReviewRepository
-            .findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId())
+            .findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), professor.getProfessorId())
             .getFirst();
 
         updateReview(token, review.getReviewId(), VALID_UPDATE_BODY)
@@ -369,7 +369,7 @@ class CourseReviewCreateIntegrationTest {
             .andExpect(status().isOk());
 
         Long reviewId = courseReviewRepository
-            .findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId())
+            .findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), professor.getProfessorId())
             .getFirst()
             .getReviewId();
 
@@ -397,7 +397,7 @@ class CourseReviewCreateIntegrationTest {
             .andExpect(status().isOk());
 
         Long reviewId = courseReviewRepository
-            .findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(course.getCourseId())
+            .findAllByCourse_CourseIdAndProfessor_ProfessorId(course.getCourseId(), professor.getProfessorId())
             .getFirst()
             .getReviewId();
 
@@ -406,6 +406,11 @@ class CourseReviewCreateIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("INVALID_INPUT_VALUE"))
             .andExpect(jsonPath("$.errors[0].field").value("content"));
+    }
+
+    private MockHttpServletRequestBuilder reviewListRequest() {
+        return get("/api/courses/{courseId}/reviews", course.getCourseId())
+            .param("professorId", professor.getProfessorId().toString());
     }
 
     private ResultActions createReview(String accessToken, String body) throws Exception {
@@ -425,7 +430,7 @@ class CourseReviewCreateIntegrationTest {
         createReview(login(signupAdditionalUser()), body.replace("FOUR", "THREE")).andExpect(status().isOk());
         createReview(login(signupAdditionalUser()), body.replace("FOUR", "FIVE")).andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/courses/{courseId}/reviews", course.getCourseId()).param("sort", sort)
+        mockMvc.perform(reviewListRequest().param("sort", sort)
                 .header("Authorization", "Bearer " + myToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[*].rating").value(contains("ONE", "FIVE", "THREE")))
@@ -438,8 +443,8 @@ class CourseReviewCreateIntegrationTest {
         String otherToken = login(signupAdditionalUser());
 
         for (MockHttpServletRequestBuilder request : List.of(
-            get("/api/courses/{courseId}/reviews", course.getCourseId()),
-            get("/api/courses/{courseId}/reviews", course.getCourseId()).header("Authorization", "Bearer " + otherToken))) {
+            reviewListRequest(),
+            reviewListRequest().header("Authorization", "Bearer " + otherToken))) {
             mockMvc.perform(request)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].isMine").value(false))
