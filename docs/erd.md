@@ -100,6 +100,7 @@ erDiagram
         varchar COURSE_NAME
         text COURSE_DETAIL
         boolean ACTIVE
+        boolean HIDDEN
     }
     COURSE_OFFERING {
         bigint COURSE_OFFERING_ID PK
@@ -268,6 +269,7 @@ erDiagram
 | `COURSE_CODE` | VARCHAR(20) | NN, UK | 학수번호 |
 | `COURSE_DETAIL` | TEXT | | 종합강의시간표에 설명이 없어 null 허용 |
 | `ACTIVE` | BOOLEAN | NN | 이번 학기 시간표에 없으면 `false`로 내리고 DELETE는 하지 않음 (후기가 참조) |
+| `HIDDEN` | BOOLEAN | NN, 기본 `false` | 관리자가 숨긴 과목이면 `true`. 사용자 조회에서 빠진다 (#221) |
 
 ### COURSE_OFFERING (course)
 

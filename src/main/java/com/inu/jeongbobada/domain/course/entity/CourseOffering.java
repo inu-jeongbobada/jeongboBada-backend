@@ -118,6 +118,34 @@ public class CourseOffering {
         this.active = true;
     }
 
+    public void update(
+            Professor professor,
+            Integer academicYear,
+            Semester semester,
+            String section,
+            Grade grade,
+            Credits credits,
+            String courseTime,
+            CourseType courseType,
+            EvaluationType evaluationType,
+            IsOnline isOnline
+    ) {
+        this.professor = professor;
+        this.academicYear = academicYear;
+        this.semester = semester;
+        this.section = section;
+        this.grade = grade;
+        this.credits = credits;
+        this.courseTime = courseTime;
+        this.courseType = courseType;
+        this.evaluationType = evaluationType;
+        this.isOnline = isOnline;
+    }
+
+    public void changeActive(boolean active) {
+        this.active = active;
+    }
+
     public void deactivate() {
         this.active = false;
     }
