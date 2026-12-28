@@ -102,7 +102,7 @@ class ValidationErrorFieldsIntegrationTest {
 
     @Test
     void 쿼리_enum_값이_틀리면_허용_값을_알려준다() throws Exception {
-        mockMvc.perform(get("/api/courses/1/reviews").param("sort", "BOGUS"))
+        mockMvc.perform(get("/api/courses/1/reviews").param("professorId", "1").param("sort", "BOGUS"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("sort"))
             .andExpect(jsonPath("$.message").value(containsString("RECOMMENDED, RATING, LATEST")));

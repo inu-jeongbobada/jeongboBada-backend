@@ -34,6 +34,7 @@ Spring Security 필터 체인 구조상 거의 정형화된 패턴을 따른다.
 | `POST /api/auth/logout` | X (body의 refresh token 또는 헤더의 access token으로 사용자 특정) | DB에 저장된 refresh token을 삭제만 함 — access token 자체를 서버가 강제로 만료시키는 건 아니라서, 이미 발급된 access token은 만료 시각까지는 계속 유효. **body `refreshToken` 권장**: access가 만료돼도 로그아웃된다. 헤더만 보내는 예전 방식은 access가 만료되면 아무것도 못 지우고, 헤더의 refresh token은 무시한다(#129). DB 저장값과 같은 refresh일 때만 지운다 — 교체된 예전 refresh로 다른 기기의 현재 로그인을 끊지 않기 위해. 둘 다 없으면 400 |
 | `GET /api/users/me` | O | 본인 정보(`nickname`, `studentId`, `email`, `department`) 조회. 학번·이메일이 들어 있어 **본인 조회 전용 DTO(`MyInfoResponse`)** 로 분리 — 다른 사용자에게 보이는 응답에서 재사용 금지. 경로는 `/api/users/me/**` 규칙에 포함돼 토큰 없으면 401 |
 | `PATCH /api/users/me/nickname` | O | 닉네임 `unique` 제약 때문에 중복 검사하되, **본인 소유 닉네임이면 중복 에러 안 냄**(자기 자신으로의 "변경"은 통과). 형식은 가입과 같은 2~10자, 한글·영문·숫자 (DB 컬럼도 10자) |
+| `GET /api/admin/users`, `GET /api/admin/users/{userId}`, `POST /api/admin/users/{userId}/unlock` | O (ADMIN) | 관리자 회원 조회와 로그인 잠금 해제 (#223, `AdminUserService`). 상태는 저장하지 않고 승인 상태와 잠금 시각으로 계산한다(`MemberStatus`). 학번·이메일은 가려서 주고, 전체가 같을 때만 검색된다 |
 | `PATCH /api/users/me/password` | O | **현재 비밀번호(`currentPassword`) 확인 필수** — 세션(access token) 탈취 상태에서 공격자가 비밀번호만 바꿔버리는 것 방지. 현재 비밀번호가 틀리면 **400**(`CURRENT_PASSWORD_MISMATCH`) — 401이면 프론트 인터셉터가 토큰 재발급으로 오인함(#115). 성공 시 **기존 refresh token 무효화**(`clearRefreshToken()`) → 다른 기기/세션은 재로그인 필요 |
 | `POST /api/auth/password-reset/send-code` | X | 학번+이메일이 **가입 때 등록한 것과 일치할 때만** 6자리 코드를 메일로 발송. **와이어프레임 확정으로 불일치를 구분한다**(404 `PASSWORD_RESET_ACCOUNT_NOT_FOUND`, 2026-11-03 결정). 60초 쿨다운은 429 `VERIFICATION_CODE_RESEND_TOO_FAST`, 재발송은 첫 발송을 빼고 하루 5회(한국 시간 기준, 초과 시 429 `PASSWORD_RESET_RESEND_LIMIT_EXCEEDED`)이고 응답의 `resendCount`로 n/5회를 표시한다. 발송 실패는 503 `EMAIL_SEND_FAILED`로 롤백되어 코드와 횟수가 남지 않는다. 횟수를 정확히 세려고 행 잠금(`findByStudentIdForUpdate`)을 쓴다 |
 | `POST /api/auth/password-reset/verify-code` | X | 코드가 맞는지만 확인하고 **코드는 소모하지 않음**(화면 단계 이동 판단용). **와이어프레임 화면에 맞춰 실패 사유를 구분한다**: 불일치 `PASSWORD_RESET_CODE_MISMATCH`(n/5회), 5번째 불일치 `PASSWORD_RESET_CODE_ATTEMPTS_EXCEEDED`, 만료 `PASSWORD_RESET_CODE_EXPIRED`, 없음/없는 학번 `INVALID_VERIFICATION_CODE` (모두 400). 횟수를 정확히 세려고 행 잠금(`findByStudentIdForUpdate`)을 쓴다 |
@@ -232,8 +233,8 @@ PASS 본인인증은 소모임 프로젝트 규모에 비해 비용·행정 부�
 - [ ] [이슈 #98](https://github.com/inu-jeongbobada/jeongboBada-backend/issues/98)의 재학생 인증이 실제로 구현되면, 그때 보유하게 될 신원 확인 데이터를 정식 계정 복구 경로로 쓸지 재검토
 
 **구현 완료**
-- [x] `GET /api/auth/check-nickname?nickname=` (`{ "available": true|false }`) — `AuthController`/`AuthService.checkNicknameAvailability`, `UserRepository.existsByNickname`
-- [x] 통합 테스트(`CheckNicknameIntegrationTest`) — 미사용 닉네임/이미 가입된 닉네임 두 케이스
+- [x] `GET /api/auth/check-nickname?nickname=` (`{ "available": true|false }`) — `AuthController`/`AuthService.checkNicknameAvailability`, `UserRepository.existsByNickname`. 가입과 같은 형식(2~10자, 한글·영문·숫자)이 아니면 400 (#208)
+- [x] 통합 테스트(`CheckNicknameIntegrationTest`) — 미사용 닉네임/이미 가입된 닉네임/가입할 수 없는 형식
 
 # 예상 브랜치
 - feat/security-config

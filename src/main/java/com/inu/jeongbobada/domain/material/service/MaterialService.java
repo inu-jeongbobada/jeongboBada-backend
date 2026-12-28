@@ -4,16 +4,20 @@ import com.inu.jeongbobada.domain.course.entity.Course;
 import com.inu.jeongbobada.domain.course.exception.CourseErrorCode;
 import com.inu.jeongbobada.domain.course.repository.CourseRepository;
 import com.inu.jeongbobada.domain.material.dto.request.MaterialCreateRequest;
+import com.inu.jeongbobada.domain.material.dto.response.AdminMaterialResponse;
 import com.inu.jeongbobada.domain.material.dto.response.MaterialDetailResponse;
 import com.inu.jeongbobada.domain.material.dto.response.MaterialDownloadResponse;
 import com.inu.jeongbobada.domain.material.dto.response.MaterialPageResponse;
 import com.inu.jeongbobada.domain.material.dto.response.MaterialSummaryResponse;
 import com.inu.jeongbobada.domain.material.entity.Material;
+import com.inu.jeongbobada.domain.material.enums.MaterialType;
 import com.inu.jeongbobada.domain.material.exception.MaterialErrorCode;
 import com.inu.jeongbobada.domain.material.repository.MaterialRepository;
 import com.inu.jeongbobada.domain.user.entity.User;
 import com.inu.jeongbobada.domain.user.exception.UserErrorCode;
 import com.inu.jeongbobada.domain.user.repository.UserRepository;
+import com.inu.jeongbobada.global.common.LikePattern;
+import com.inu.jeongbobada.global.common.PageResponse;
 import com.inu.jeongbobada.global.exception.BusinessException;
 import com.inu.jeongbobada.global.file.FileErrorCode;
 import com.inu.jeongbobada.global.file.FileStorage;
@@ -99,13 +103,32 @@ public class MaterialService {
         }
     }
 
-    // 파일 삭제는 커밋 뒤에 한다. 커밋 전에 지우면 롤백됐을 때 파일만 사라진다
+    @Transactional(readOnly = true)
+    public PageResponse<AdminMaterialResponse> getPageForAdmin(
+        String keyword, Long courseId, MaterialType materialType, int page, int size
+    ) {
+        return PageResponse.from(materialRepository.searchForAdmin(
+            LikePattern.escape(keyword.strip()), courseId, materialType, PageRequest.of(page, size)
+        ).map(AdminMaterialResponse::from));
+    }
+
     @Transactional
     public void delete(Long userId, Long materialId) {
         Material material = findMaterial(materialId);
         if (!material.isWrittenBy(userId)) {
             throw new BusinessException(MaterialErrorCode.MATERIAL_NOT_OWNER);
         }
+        deleteWithFile(material);
+    }
+
+    // 작성자인지 보지 않는다. 관리자 API(/api/admin/**)에서만 부른다 (#222)
+    @Transactional
+    public void deleteByAdmin(Long materialId) {
+        deleteWithFile(findMaterial(materialId));
+    }
+
+    // 파일 삭제는 커밋 뒤에 한다. 커밋 전에 지우면 롤백됐을 때 파일만 사라진다
+    private void deleteWithFile(Material material) {
         String fileKey = material.getFileKey();
         materialRepository.delete(material);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

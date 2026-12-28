@@ -29,6 +29,11 @@ public class PopularCourseService {
     }
 
     @TransactionalEventListener
+    public synchronized void invalidate(CoursesChanged event) {
+        cards = null;
+    }
+
+    @TransactionalEventListener
     public synchronized void invalidate(CourseReviewsChanged event) {
         cards = null;
     }

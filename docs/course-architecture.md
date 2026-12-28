@@ -31,6 +31,7 @@ Course (과목 자체, 학기 안 타는 정보)
  ├─ courseName
  ├─ courseDetail   null 허용 (엑셀에 설명이 없음)
  └─ active         이번 학기 개설 안 되면 false. DELETE는 하지 않는다 (후기가 courseId를 참조).
+ └─ hidden         관리자가 숨긴 과목. active와 뜻이 달라 따로 둔다 (#221)
 
 CourseOffering (학기별 분반, 학기마다 값이 바뀌는 정보)
  ├─ courseOfferingId  PK
@@ -57,7 +58,7 @@ CourseReview (후기 작성 당시 수강 정보)
 ## API 영향
 
 - `GET /api/courses` — 분반과 학기를 합쳐 **과목+교수당 한 줄** 응답. 대표 값은 가장 최근 학기의 첫 분반이고, 지난 학기에만 열린 강의도 나온다(`active`로 거르지 않음). 전체 개수도 묶은 뒤 기준이다. 후기 단위(과목+교수)와 같아 `(courseId, professorId)`가 한 줄의 식별자다. `courseId`는 Course의 안정적인 id라서, 이 값으로 상세/후기 조회를 계속 이어갈 수 있다. (기존엔 목록 응답에 courseId가 아예 없던 버그가 있었음 — 이번에 같이 해결됨)
-  - 선택 쿼리 파라미터 `keyword`로 강의명·교수명 부분 일치 검색. 검색어와 저장된 이름의 공백을 제거해 비교하고, 빈 검색어는 전체 목록을 반환한다.
+  - 선택 쿼리 파라미터 `keyword`로 강의명·교수명 부분 일치 또는 초성 검색. 공백을 무시하며 빈 검색어에는 선택한 필터만 적용한다.
   - `sort=name`(기본)은 과목명 오름차순, `sort=rating`은 `(course, professor)` 후기 평균 평점 내림차순으로 DB에서 정렬한 뒤 페이징한다. 평점이 같으면 과목명·교수명·개설 ID 순으로 정렬한다.
 - `GET /api/courses/{courseId}` — Course 기본 정보 + 그 과목의 모든 `CourseOffering`(지난 학기 포함, 분반별 교수/시간표/학점 등)을 최근 학기부터 반환.
 - `POST /api/courses/{courseId}/reviews` — `academicYear`, `semester`는 작성자가 선택한 수강 시기로 후기에 저장하고 개설 이력과 대조하지 않는다. 단, 엉뚱한 과목·교수 조합을 막기 위해 해당 교수가 과목을 담당한 이력은 확인한다. 연도·학기는 후기 조회 필터나 중복 기준에도 사용하지 않는다.
@@ -67,6 +68,7 @@ CourseReview (후기 작성 당시 수강 정보)
   - 화면에 있는 평가 항목만 저장한다: 별점, 후기 내용, 학점 기준, 조모임 빈도, 시험 횟수, 과제·퀴즈 빈도, 출결 방식.
   - 출결은 안함(`NONE`), 전자출결(`ELECTRONIC`), 호명출석(`ROLL_CALL`), 기타(`OTHER`) 중 하나를 선택한다. 요약 동률 시 기타 → 안함 → 전자출결 → 호명출석 순으로 선택한다.
   - 기존 6종 출결 DB는 배포 전 백업 후 쓰기를 중지하고 [출결 전용 SQL](../scripts/db/course-review-attendance-migration.sql)을 실행한다. 과제·퀴즈 확인, 온라인 수강 기록, 여러 방식 병행은 기타로 통합된다.
+- `GET /api/courses/{courseId}/reviews?professorId={professorId}` — 요약과 동일하게 과목과 교수 ID를 모두 지정한다. 세 정렬 모두 해당 조합의 후기만 반환하며 후기가 없으면 빈 배열을 반환한다 (#216). 비로그인도 조회할 수 있다. 로그인했으면 내 후기에 `isMine=true`를 주고 정렬과 상관없이 맨 위에 둔다. 후기는 익명이라 작성자 ID·학번·닉네임은 응답에 넣지 않는다 (#209).
 - `GET /api/courses/{courseId}/reviews/summary?professorId=` — 과목·교수별 후기 3개 이상이면 평점과 순서형 평가 항목의 평균·라벨을 반환한다. 라벨은 원래 평균으로 결정하고 응답 숫자만 소수 첫째 자리로 반올림한다. 출결은 최빈값이며 동률이면 한글 표시명의 가나다순으로 선택한다. 3개 미만이면 `summaryAvailable=false`다.
 
 ## 구현 상태
@@ -80,6 +82,8 @@ CourseReview (후기 작성 당시 수강 정보)
 - [x] `GET /api/courses?keyword=` — 강의명·교수명 부분 일치 검색(공백 무시, 최대 50자)
 - [x] `GET /api/courses?keyword=` — 강의명·교수명 초성 검색
 - [x] `GET /api/courses?page=&size=` — DB 페이징 및 `totalElements`, `totalPages`, `hasNext` 응답
+- [x] `GET /api/courses?grade=&category=&credit=&professorId=` — 과목·교수별 대표 분반에서 지정한 조건을 모두 만족하는 강의만 조회. 검색·정렬·페이징과 함께 적용하며 생략하거나 빈 조건은 무시한다.
+- [x] `GET /api/courses/filters` — 홈·검색 공용 학년, 이수구분, 학점 선택지와 지난 학기를 포함한 전체 개설 이력의 담당 교수 목록(교수 ID별 한 번) 조회
 - [x] `GET /api/courses?sort=name|rating` — 과목명순(기본)·평균 평점순 정렬
 - [x] `CourseReview`에 `professor` FK 추가, unique 제약 `(user, course, professor)` 적용
 - [x] `POST .../reviews`에 `professorId` 검증 로직 추가 (컴파일/단위테스트만 확인, **실제 로그인 붙여서 수동 테스트는 아직 안 함**)
@@ -101,7 +105,10 @@ CourseReview (후기 작성 당시 수강 정보)
 - [ ] 운영 DB에 위 SQL 적용
 - [x] 임시 과목 `ITE-DEV-*`를 `data.sql`에서 제거
 - [ ] 운영 DB의 `ITE-DEV-*` 삭제 — 새 코드 배포 뒤 [`ite-dev-usage-check.sql`](../scripts/db/ite-dev-usage-check.sql)로 후기·자료가 0건인지 확인하고 [`ite-dev-delete.sql`](../scripts/db/ite-dev-delete.sql)을 실행한다. 먼저 지우면 이전 `data.sql`이 재시작 때 다시 넣는다
-- [ ] `CourseCreateReqDto`/`CourseUpdateReqDto` — 기존 flat 구조 그대로 남아있음(컨트롤러에 안 붙어있어서 컴파일은 됨). 관리자 등록 API를 실제로 만들 때 Course/CourseOffering 분리 구조에 맞게 다시 설계해야 함.
+- [x] 관리자 강의 등록·수정·숨김 API (#221, `AdminCourseController`). 쓰지 않던 `CourseCreateReqDto`/`CourseUpdateReqDto`는 지웠다
+  - 숨김은 `Course.hidden`을 쓴다. `Course.active`는 시간표 import가 "이번 학기 개설 여부"로 쓰고 있어서, 이 값으로 숨기면 지난 학기에만 열린 과목이 모두 사라진다
+  - 등록·수정한 분반의 `CourseOffering.active`는 이미 active인 개설보다 이전 학기면 `false`다. 새 학기를 등록해도 지난 학기를 자동으로 내리지 않는다 (시간표 import가 정리)
+  - 시간표 SQL을 다시 실행하면 시간표에 있는 분반의 값은 엑셀 기준으로 돌아가고, 관리자가 교수·학기·분반을 바꾼 행은 원래 분반이 새로 추가된다. `hidden`은 유지된다
 - [ ] "이번 학기가 몇 학기인지" 판단 로직 — 지금은 `CourseOffering.active` 플래그를 수동/import 시점에 맞춰 관리한다고 가정. 별도의 "현재 학기" 개념(설정값 or Semester 테이블)은 아직 없음.
 - [ ] `GET /api/courses/{courseId}/reviews`의 불필요한 인증 체크 버그는 course 도메인이 아니라 course-review 쪽 이슈라 [docs/bugs.md](bugs.md)에 별도로 기록함.
 - [ ] **`data.sql` 시딩 전략은 실 서비스 전에 반드시 바꿔야 함.** 지금은 서버가 뜰 때마다

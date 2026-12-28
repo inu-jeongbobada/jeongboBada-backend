@@ -157,7 +157,7 @@ public class AuthService {
             .orElseThrow(() -> new BusinessException(UserErrorCode.STUDENT_ID_NOT_REGISTERED));
 
         LocalDateTime now = LocalDateTime.now();
-        if (user.getLoginLockedUntil() != null && now.isBefore(user.getLoginLockedUntil())) {
+        if (user.isLoginLocked(now)) {
             throw lockedException(now, user.getLoginLockedUntil());
         }
 

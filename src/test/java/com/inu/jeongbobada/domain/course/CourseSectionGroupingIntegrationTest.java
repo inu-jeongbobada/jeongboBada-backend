@@ -83,6 +83,21 @@ class CourseSectionGroupingIntegrationTest {
     }
 
     @Test
+    void 학점_필터와_전체_개수는_과목과_교수별_대표_분반을_기준으로_한다() throws Exception {
+        offering(kim, 2025, Semester.SECOND, "001", Credits.SECOND, "월 1").deactivate();
+        offering(kim, 2026, Semester.FIRST, "002", Credits.SECOND, "화 2");
+        offering(kim, 2026, Semester.FIRST, "001", Credits.THIRD, "수 3");
+        offering(park, 2025, Semester.SECOND, "001", Credits.SECOND, "목 4").deactivate();
+
+        mockMvc.perform(get("/api/courses").param("keyword", "분반묶음" + suffix)
+                .param("credit", "SECOND").param("size", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.courses[*].professorName", contains("박분반")))
+            .andExpect(jsonPath("$.data.totalElements").value(1))
+            .andExpect(jsonPath("$.data.totalPages").value(1));
+    }
+
+    @Test
     void 전체_개수와_페이지_수는_묶은_뒤_기준이다() throws Exception {
         offering(kim, 2026, Semester.SECOND, "001", Credits.THIRD, "월 1");
         offering(kim, 2026, Semester.SECOND, "002", Credits.THIRD, "화 2");

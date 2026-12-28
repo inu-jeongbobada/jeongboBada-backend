@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -149,19 +150,15 @@ public class CourseReviewService {
     }
 
     @Transactional(readOnly = true)
-    public List<ReviewResDto> getReviews(Long courseId, ReviewSort sort) {
-        // 없는 과목은 404 예외처리  존재하지만 후기가 없는 과목은 빈 목록을 반환
-        if (!courseRepository.existsById(courseId)) {
-            throw new BusinessException(CourseErrorCode.COURSE_NOT_FOUND);
-        }
+    public List<ReviewResDto> getReviews(Long viewerId, Long courseId, Long professorId, ReviewSort sort) {
+        validateCourseAndProfessor(courseId, professorId);
 
-        // 별점순 최신순 날짜순 으로 조회
         List<CourseReview> reviews = switch (sort) {
             case RECOMMENDED -> courseReviewRepository
-                .findAllByCourse_CourseIdOrderByLikeCountDescCreatedAtDescReviewIdDesc(courseId);
-            case RATING -> courseReviewRepository.findByCourseIdOrderByRating(courseId);
+                .findAllByCourse_CourseIdAndProfessor_ProfessorIdOrderByLikeCountDescCreatedAtDescReviewIdDesc(courseId, professorId);
+            case RATING -> courseReviewRepository.findByCourseAndProfessorOrderByRating(courseId, professorId);
             case LATEST -> courseReviewRepository
-                .findAllByCourse_CourseIdOrderByCreatedAtDescReviewIdDesc(courseId);
+                .findAllByCourse_CourseIdAndProfessor_ProfessorIdOrderByCreatedAtDescReviewIdDesc(courseId, professorId);
         };
         // map()은 각 데이터를 변환 toList()는 변환 결과를 리스트로 모음
 
@@ -173,19 +170,17 @@ public class CourseReviewService {
                 review.getAcademicYear(),
                 review.getSemester(),
                 review.getUpdatedAt(),
-                review.getCreatedAt()
+                review.getCreatedAt(),
+                review.isWrittenBy(viewerId)
             ))
+            // 내 후기를 맨 위로 올린다. 나머지는 위에서 조회한 정렬 순서를 유지한다
+            .sorted(Comparator.comparing(ReviewResDto::isMine).reversed())
             .toList();
     }
 
     @Transactional(readOnly = true)
     public ReviewSummaryResDto getReviewSummary(Long courseId, Long professorId) {
-        if (!courseRepository.existsById(courseId)) {
-            throw new BusinessException(CourseErrorCode.COURSE_NOT_FOUND);
-        }
-        if (!professorRepository.existsById(professorId)) {
-            throw new BusinessException(ProfessorErrorCode.PROFESSOR_NOT_FOUND);
-        }
+        validateCourseAndProfessor(courseId, professorId);
 
         List<CourseReview> reviews = courseReviewRepository
             .findAllByCourse_CourseIdAndProfessor_ProfessorId(courseId, professorId);
@@ -329,6 +324,15 @@ public class CourseReviewService {
             case 2 -> Frequency.NORMAL;
             default -> Frequency.HIGH;
         };
+    }
+
+    private void validateCourseAndProfessor(Long courseId, Long professorId) {
+        if (!courseRepository.existsById(courseId)) {
+            throw new BusinessException(CourseErrorCode.COURSE_NOT_FOUND);
+        }
+        if (!professorRepository.existsById(professorId)) {
+            throw new BusinessException(ProfessorErrorCode.PROFESSOR_NOT_FOUND);
+        }
     }
 
     private static Attendance attendanceMode(List<CourseReview> reviews) {

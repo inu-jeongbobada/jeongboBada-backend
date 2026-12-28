@@ -151,4 +151,9 @@ public class CourseReview extends BaseEntity {
         this.quizFrequency = quizFrequency;
         this.gradingType = gradingType;
     }
+
+    // 비로그인 조회면 userId가 null이고 항상 false다
+    public boolean isWrittenBy(Long userId) {
+        return user.getUserId().equals(userId);
+    }
 }
