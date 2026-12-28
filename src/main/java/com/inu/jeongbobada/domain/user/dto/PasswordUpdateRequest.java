@@ -1,14 +1,17 @@
 package com.inu.jeongbobada.domain.user.dto;
 
 import com.inu.jeongbobada.domain.user.validation.BcryptLength;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record PasswordUpdateRequest(
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "현재 비밀번호는 필수입니다.")
     String currentPassword,
 
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "새 비밀번호는 필수입니다.")
     @Size(min = 8, max = 64, message = "비밀번호는 8자 이상 64자 이하여야 합니다.")
     @BcryptLength

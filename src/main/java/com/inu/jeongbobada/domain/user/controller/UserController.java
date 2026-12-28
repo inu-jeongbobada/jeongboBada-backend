@@ -10,6 +10,7 @@ import com.inu.jeongbobada.domain.user.service.EmailChangeService;
 import com.inu.jeongbobada.domain.user.service.UserService;
 import com.inu.jeongbobada.global.common.ApiResponse;
 import com.inu.jeongbobada.global.config.OpenApiConfig;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,7 @@ public class UserController {
     private final UserService userService;
     private final EmailChangeService emailChangeService;
 
+    @Operation(summary = "내 정보 조회")
     @GetMapping
     public ResponseEntity<ApiResponse<MyInfoResponse>> getMyInfo(
         @AuthenticationPrincipal CustomUserDetails userDetails
@@ -40,6 +42,7 @@ public class UserController {
         return ResponseEntity.status(response.httpStatus()).body(response);
     }
 
+    @Operation(summary = "닉네임 변경")
     @PatchMapping("/nickname")
     public ResponseEntity<ApiResponse<Void>> updateNickname(
         @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -51,6 +54,7 @@ public class UserController {
         return ResponseEntity.status(response.httpStatus()).body(response);
     }
 
+    @Operation(summary = "비밀번호 변경")
     @PatchMapping("/password")
     public ResponseEntity<ApiResponse<Void>> updatePassword(
         @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -63,6 +67,7 @@ public class UserController {
     }
 
     // 이메일 변경 1단계: 새 이메일로 인증코드 발송
+    @Operation(summary = "이메일 변경 인증코드 발송")
     @PostMapping("/email/send-code")
     public ResponseEntity<ApiResponse<Void>> sendEmailChangeCode(
         @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -75,6 +80,7 @@ public class UserController {
     }
 
     // 이메일 변경 2단계: 인증코드 + 현재 비밀번호를 확인하고 변경
+    @Operation(summary = "이메일 변경")
     @PatchMapping("/email")
     public ResponseEntity<ApiResponse<Void>> updateEmail(
         @AuthenticationPrincipal CustomUserDetails userDetails,
