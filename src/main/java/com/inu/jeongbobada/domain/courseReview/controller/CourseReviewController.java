@@ -61,7 +61,8 @@ public class CourseReviewController {
         // }
 
 
-        List<ReviewResDto> response = courseReviewService.getReviews(courseId, sort);
+        Long viewerId = user != null ? user.getUserId() : null;
+        List<ReviewResDto> response = courseReviewService.getReviews(viewerId, courseId, sort);
 
         return ResponseEntity.ok(ApiResponse.ok(response));
     }

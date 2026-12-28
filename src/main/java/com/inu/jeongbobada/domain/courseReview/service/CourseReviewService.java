@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -149,7 +150,7 @@ public class CourseReviewService {
     }
 
     @Transactional(readOnly = true)
-    public List<ReviewResDto> getReviews(Long courseId, ReviewSort sort) {
+    public List<ReviewResDto> getReviews(Long viewerId, Long courseId, ReviewSort sort) {
         // 없는 과목은 404 예외처리  존재하지만 후기가 없는 과목은 빈 목록을 반환
         if (!courseRepository.existsById(courseId)) {
             throw new BusinessException(CourseErrorCode.COURSE_NOT_FOUND);
@@ -173,8 +174,11 @@ public class CourseReviewService {
                 review.getAcademicYear(),
                 review.getSemester(),
                 review.getUpdatedAt(),
-                review.getCreatedAt()
+                review.getCreatedAt(),
+                review.isWrittenBy(viewerId)
             ))
+            // 내 후기를 맨 위로 올린다. 나머지는 위에서 조회한 정렬 순서를 유지한다
+            .sorted(Comparator.comparing(ReviewResDto::isMine).reversed())
             .toList();
     }
 
