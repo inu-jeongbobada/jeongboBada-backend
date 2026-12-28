@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -42,6 +43,7 @@ public class Material extends BaseEntity {
 
     // 여러 개 고를 수 있다 (예: 개념 정리 + 문제 풀이)
     @ElementCollection(fetch = FetchType.LAZY)
+    @BatchSize(size = 50) // 관리자 목록에서 자료마다 따로 조회하지 않게 한다
     @CollectionTable(name = "COURSE_MATERIAL_TYPE", joinColumns = @JoinColumn(name = "MATERIAL_ID"))
     @Enumerated(EnumType.STRING)
     @Column(name = "MATERIAL_TYPE", length = 20, nullable = false)

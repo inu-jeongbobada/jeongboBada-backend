@@ -151,6 +151,10 @@ public class User extends BaseEntity {
         this.loginLockedUntil = until;
     }
 
+    public boolean isLoginLocked(LocalDateTime now) {
+        return loginLockedUntil != null && now.isBefore(loginLockedUntil);
+    }
+
     public void clearLoginFailures() {
         this.loginFailedAttempts = 0;
         this.loginLockedUntil = null;

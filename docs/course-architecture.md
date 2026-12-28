@@ -31,6 +31,7 @@ Course (과목 자체, 학기 안 타는 정보)
  ├─ courseName
  ├─ courseDetail   null 허용 (엑셀에 설명이 없음)
  └─ active         이번 학기 개설 안 되면 false. DELETE는 하지 않는다 (후기가 courseId를 참조).
+ └─ hidden         관리자가 숨긴 과목. active와 뜻이 달라 따로 둔다 (#221)
 
 CourseOffering (학기별 분반, 학기마다 값이 바뀌는 정보)
  ├─ courseOfferingId  PK
@@ -104,7 +105,10 @@ CourseReview (후기 작성 당시 수강 정보)
 - [ ] 운영 DB에 위 SQL 적용
 - [x] 임시 과목 `ITE-DEV-*`를 `data.sql`에서 제거
 - [ ] 운영 DB의 `ITE-DEV-*` 삭제 — 새 코드 배포 뒤 [`ite-dev-usage-check.sql`](../scripts/db/ite-dev-usage-check.sql)로 후기·자료가 0건인지 확인하고 [`ite-dev-delete.sql`](../scripts/db/ite-dev-delete.sql)을 실행한다. 먼저 지우면 이전 `data.sql`이 재시작 때 다시 넣는다
-- [ ] `CourseCreateReqDto`/`CourseUpdateReqDto` — 기존 flat 구조 그대로 남아있음(컨트롤러에 안 붙어있어서 컴파일은 됨). 관리자 등록 API를 실제로 만들 때 Course/CourseOffering 분리 구조에 맞게 다시 설계해야 함.
+- [x] 관리자 강의 등록·수정·숨김 API (#221, `AdminCourseController`). 쓰지 않던 `CourseCreateReqDto`/`CourseUpdateReqDto`는 지웠다
+  - 숨김은 `Course.hidden`을 쓴다. `Course.active`는 시간표 import가 "이번 학기 개설 여부"로 쓰고 있어서, 이 값으로 숨기면 지난 학기에만 열린 과목이 모두 사라진다
+  - 등록·수정한 분반의 `CourseOffering.active`는 이미 active인 개설보다 이전 학기면 `false`다. 새 학기를 등록해도 지난 학기를 자동으로 내리지 않는다 (시간표 import가 정리)
+  - 시간표 SQL을 다시 실행하면 시간표에 있는 분반의 값은 엑셀 기준으로 돌아가고, 관리자가 교수·학기·분반을 바꾼 행은 원래 분반이 새로 추가된다. `hidden`은 유지된다
 - [ ] "이번 학기가 몇 학기인지" 판단 로직 — 지금은 `CourseOffering.active` 플래그를 수동/import 시점에 맞춰 관리한다고 가정. 별도의 "현재 학기" 개념(설정값 or Semester 테이블)은 아직 없음.
 - [ ] `GET /api/courses/{courseId}/reviews`의 불필요한 인증 체크 버그는 course 도메인이 아니라 course-review 쪽 이슈라 [docs/bugs.md](bugs.md)에 별도로 기록함.
 - [ ] **`data.sql` 시딩 전략은 실 서비스 전에 반드시 바꿔야 함.** 지금은 서버가 뜰 때마다
